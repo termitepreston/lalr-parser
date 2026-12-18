@@ -1,0 +1,26 @@
+a1	a	valid	id = id
+a2	a	valid	id = * id
+a3	a	valid	* id = id
+a4	a	valid	* id
+a5	a	invalid	id =
+a6	a	invalid	= id
+a7	a	invalid	id id
+b1	b	valid	a c d
+b2	b	valid	b c d
+b3	b	valid	a c e
+b4	b	valid	b c e
+b5	b	invalid	a c
+b6	b	invalid	a c d e
+c1	c	valid	id + id * id
+c2	c	valid	( id + id ) * id
+c3	c	valid	id
+c4	c	invalid	id +
+c5	c	invalid	( id
+c6	c	invalid	id id
+d1	d	valid	
+d2	d	valid	a
+d3	d	valid	b
+d4	d	valid	a b
+d5	d	invalid	a a
+d6	d	invalid	b a
+d7	d	invalid	b b

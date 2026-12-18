@@ -1,0 +1,4 @@
+S -> A B
+A -> a | eps
+B -> b | eps
+

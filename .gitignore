@@ -1,0 +1,10 @@
+target/
+*.class
+*.log
+.idea/
+*.iml
+.vscode/
+slides/.DS_Store
+
+
+.m2repository/
