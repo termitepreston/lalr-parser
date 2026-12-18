@@ -1,0 +1,181 @@
+package lalr.ui;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.util.List;
+
+import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
+import javax.swing.JTextArea;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+
+import lalr.core.analysis.AnalysisResult;
+import lalr.core.grammar.Diagnostic;
+import lalr.core.grammar.Production;
+
+final class GrammarPhasePanel extends JPanel {
+    private final AnalysisPanel owner;
+    private final JTextArea editor;
+    private final JTextArea diagnostics;
+    private final JPanel augmentedPanel;
+    private final JButton analyzeButton;
+    private boolean suppressEditorEvents;
+
+    GrammarPhasePanel(AnalysisPanel owner) {
+        this.owner = owner;
+        setLayout(new BorderLayout());
+
+        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        JButton openButton = new JButton("Open Grammar…");
+        openButton.addActionListener(event -> owner.frame().openGrammarFor(owner));
+        JButton saveButton = new JButton("Save Grammar");
+        saveButton.addActionListener(event -> owner.frame().saveGrammar(owner, false));
+        JButton saveAsButton = new JButton("Save Grammar As…");
+        saveAsButton.addActionListener(event -> owner.frame().saveGrammar(owner, true));
+        analyzeButton = new JButton("Analyze");
+        analyzeButton.addActionListener(event -> owner.analyze());
+        toolbar.add(openButton);
+        toolbar.add(saveButton);
+        toolbar.add(saveAsButton);
+        toolbar.add(analyzeButton);
+
+        editor = new JTextArea(18, 80);
+        editor.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        editor.setTabSize(4);
+        editor.setLineWrap(false);
+        JScrollPane editorScroll = new JScrollPane(editor);
+        editorScroll.setRowHeaderView(new LineNumberView(editor));
+        editor.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent event) {
+                editorChanged();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent event) {
+                editorChanged();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent event) {
+                editorChanged();
+            }
+        });
+
+        diagnostics = new JTextArea(3, 80);
+        diagnostics.setEditable(false);
+        diagnostics.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        diagnostics.setLineWrap(true);
+        diagnostics.setWrapStyleWord(true);
+        JScrollPane diagnosticsScroll = new JScrollPane(diagnostics);
+        diagnosticsScroll.setBorder(BorderFactory.createTitledBorder("Diagnostics"));
+
+        augmentedPanel = new JPanel();
+        augmentedPanel.setLayout(new BoxLayout(augmentedPanel, BoxLayout.Y_AXIS));
+        augmentedPanel.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+        JScrollPane augmentedScroll = new JScrollPane(augmentedPanel);
+        augmentedScroll.setBorder(BorderFactory.createTitledBorder("Augmented grammar"));
+
+        JPanel output = new JPanel(new BorderLayout());
+        output.add(diagnosticsScroll, BorderLayout.NORTH);
+        output.add(augmentedScroll, BorderLayout.CENTER);
+
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, editorScroll, output);
+        split.setResizeWeight(0.56);
+        split.setBorder(null);
+
+        add(toolbar, BorderLayout.NORTH);
+        add(split, BorderLayout.CENTER);
+        showPlaceholder();
+    }
+
+    JTextArea editor() {
+        return editor;
+    }
+
+    String grammarText() {
+        return editor.getText();
+    }
+
+    void setGrammarText(String text) {
+        suppressEditorEvents = true;
+        try {
+            editor.setText(text);
+            editor.setCaretPosition(0);
+        } finally {
+            suppressEditorEvents = false;
+        }
+    }
+
+    private void editorChanged() {
+        if (!suppressEditorEvents) {
+            owner.grammarEdited();
+        }
+    }
+
+    void requestEditorFocus() {
+        editor.requestFocusInWindow();
+    }
+
+    void setAnalyzeEnabled(boolean enabled) {
+        analyzeButton.setEnabled(enabled);
+    }
+
+    void showDiagnostics(List<Diagnostic> list) {
+        if (list.isEmpty()) {
+            diagnostics.setText("");
+            return;
+        }
+        StringBuilder builder = new StringBuilder();
+        for (Diagnostic diagnostic : list) {
+            builder.append(diagnostic.severity()).append(": ").append(diagnostic.display()).append('\n');
+        }
+        diagnostics.setText(builder.toString());
+        diagnostics.setCaretPosition(0);
+    }
+
+    void clearResults() {
+        diagnostics.setText("");
+        showPlaceholder();
+    }
+
+    void showAnalysis(AnalysisResult analysis) {
+        augmentedPanel.removeAll();
+        if (analysis == null) {
+            showPlaceholder();
+            return;
+        }
+        JLabel title = new JLabel("Augmented grammar");
+        title.setFont(title.getFont().deriveFont(Font.BOLD, 14f));
+        title.setAlignmentX(Component.LEFT_ALIGNMENT);
+        augmentedPanel.add(title);
+        augmentedPanel.add(javax.swing.Box.createVerticalStrut(8));
+        for (Production production : analysis.grammar().productions()) {
+            LatexLabel label = new LatexLabel(
+                    Latex.production(production, true),
+                    production.displayWithNumber());
+            label.setAlignmentX(Component.LEFT_ALIGNMENT);
+            augmentedPanel.add(label);
+            augmentedPanel.add(javax.swing.Box.createVerticalStrut(4));
+        }
+        augmentedPanel.revalidate();
+        augmentedPanel.repaint();
+    }
+
+    private void showPlaceholder() {
+        augmentedPanel.removeAll();
+        JLabel placeholder = new JLabel("Analyze the grammar to populate this phase");
+        placeholder.setAlignmentX(Component.LEFT_ALIGNMENT);
+        augmentedPanel.add(placeholder);
+        augmentedPanel.revalidate();
+        augmentedPanel.repaint();
+    }
+}
