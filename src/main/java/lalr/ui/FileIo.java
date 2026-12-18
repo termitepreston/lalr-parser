@@ -33,11 +33,14 @@ final class FileIo {
             String title,
             String suggestedName,
             String description,
-            String extension) {
+            String defaultExtension,
+            String... extensions) {
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle(title);
         chooser.setSelectedFile(new java.io.File(suggestedName));
-        chooser.setFileFilter(new FileNameExtensionFilter(description, extension));
+        chooser.setFileFilter(new FileNameExtensionFilter(
+                description,
+                extensions.length == 0 ? new String[] {defaultExtension} : extensions));
         chooser.setAcceptAllFileFilterUsed(true);
         if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
             return null;
@@ -45,7 +48,7 @@ final class FileIo {
         Path path = chooser.getSelectedFile().toPath();
         String fileName = path.getFileName().toString();
         if (!fileName.contains(".")) {
-            path = path.resolveSibling(fileName + "." + extension);
+            path = path.resolveSibling(fileName + "." + defaultExtension);
         }
         return path;
     }
@@ -58,4 +61,3 @@ final class FileIo {
         Files.writeString(path, text, StandardCharsets.UTF_8);
     }
 }
-

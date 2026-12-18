@@ -123,7 +123,7 @@ The vertical phases are, in order:
 4. The user inspects FIRST, Item Sets, Lookaheads, Tables, and Compare. Every displayed production is LaTeX-typeset; the editors remain plain text.
 5. In the Parse phase the user enters or loads an input string, selects LALR(1), CLR(1), or SLR(1), and presses **Simulate**.
 6. A conflicted selected table blocks parsing. Otherwise the deterministic parse is computed and the interactive replay starts paused at step 0.
-7. When the replay reaches **accept**, the Parse Tree phase becomes available and a **View parse tree** action is offered.
+7. When the replay reaches **accept**, the Parse Tree phase is populated and a **View parse tree** action is offered.
 8. Examples and test inputs are available from the Samples menu and the Parse-phase test-input selector. Loading them does not run Analyze or Simulate automatically.
 9. Grammar and input buffers may be saved back to files; analysis results, traces, and parse trees are not exported.
 
@@ -621,7 +621,7 @@ The replay starts at step 0 and is paused. Each Next applies the current row's a
 
 ### 7.9 Parse Tree phase
 
-The Parse Tree phase is enabled only after the active simulation reaches `accept`. It displays the tree for the most recent accepted simulation and the currently associated grammar/input/mode. Its primary view is a graphical tree on the same kind of infinite zoom/pan/fit canvas; an indented textual outline view is available as an alternative.
+The Parse Tree phase shows a neutral placeholder until the active simulation reaches `accept`, and is populated with the tree when it does. It displays the tree for the most recent accepted simulation and the currently associated grammar/input/mode. Its primary view is a graphical tree on the same kind of infinite zoom/pan/fit canvas; an indented textual outline view is available as an alternative.
 
 The tree is conventional:
 

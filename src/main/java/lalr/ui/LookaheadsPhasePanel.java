@@ -50,6 +50,7 @@ final class LookaheadsPhasePanel extends JPanel {
     private final JTable finalTable = new JTable(finalModel);
     private final JCheckBox showClosure = new JCheckBox("Show closure items");
     private final JLabel placeholder = new JLabel("Analyze the grammar to populate this phase");
+    private final JPanel legend = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
     private AnalysisResult analysis;
 
     LookaheadsPhasePanel() {
@@ -58,10 +59,6 @@ final class LookaheadsPhasePanel extends JPanel {
         add(placeholder, BorderLayout.CENTER);
 
         content.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
-        JPanel legend = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
-        JLabel seedLabel = new JLabel("Seed:");
-        legend.add(seedLabel);
-        legend.add(new JLabel("state 0 kernel item is seeded with $; # propagates the source set."));
         content.add(legend, BorderLayout.NORTH);
 
         configureTable(propagationTable);
@@ -77,7 +74,7 @@ final class LookaheadsPhasePanel extends JPanel {
         finalHeader.add(showClosure);
         finalPanel.add(finalHeader, BorderLayout.NORTH);
         JScrollPane finalScroll = new JScrollPane(finalTable);
-        finalScroll.setBorder(BorderFactory.createTitledBorder("Kernel item lookaheads"));
+        finalScroll.setBorder(BorderFactory.createTitledBorder("Final lookahead table"));
         finalPanel.add(finalScroll, BorderLayout.CENTER);
 
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, propagationScroll, finalPanel);
@@ -113,6 +110,13 @@ final class LookaheadsPhasePanel extends JPanel {
         }
         removeAll();
         add(content, BorderLayout.CENTER);
+        legend.removeAll();
+        Lr0Item seedItem = new Lr0Item(analysis.grammar().production(0), 0);
+        legend.add(new JLabel("Seed:"));
+        legend.add(new LatexLabel(Latex.item(seedItem), seedItem.display(), 13f));
+        legend.add(new JLabel("is seeded with $; # propagates the source set."));
+        legend.revalidate();
+        legend.repaint();
         rebuildPropagationTable();
         refreshFinalTable();
         revalidate();

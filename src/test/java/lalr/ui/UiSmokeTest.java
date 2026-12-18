@@ -78,6 +78,37 @@ final class UiSmokeTest {
         });
     }
 
+    @Test
+    void reportsInvalidInputThroughTheTrace() throws Exception {
+        runOnEdt(() -> {
+            AnalysisPanel panel = new AnalysisPanel(null);
+            SampleCatalog.Sample sample = SampleCatalog.sample("a");
+            panel.loadSample(sample);
+            panel.analyze();
+            SampleCatalog.SampleCase invalidCase = sample.cases().stream()
+                    .filter(sampleCase -> sampleCase.id().equals("a5"))
+                    .findFirst()
+                    .orElseThrow();
+            panel.loadSampleCase(invalidCase);
+            panel.simulate();
+            assertNotNull(panel.parseResult());
+            assertTrue(panel.parseResult().errored());
+            assertTrue(panel.parseResult().trace().getLast().action().isError());
+        });
+    }
+
+    @Test
+    void refusesReservedTokensBeforeParsing() throws Exception {
+        runOnEdt(() -> {
+            AnalysisPanel panel = new AnalysisPanel(null);
+            panel.loadSample(SampleCatalog.sample("a"));
+            panel.analyze();
+            panel.loadInput("id #", Path.of("reserved.txt"));
+            panel.simulate();
+            assertNull(panel.parseResult());
+        });
+    }
+
     private void runOnEdt(ThrowingRunnable runnable) throws Exception {
         AtomicReference<Throwable> failure = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() -> {

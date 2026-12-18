@@ -15,6 +15,8 @@ public final class Main {
         } catch (Exception exception) {
             System.err.println("Unable to install FlatLaf: " + exception.getMessage());
         }
+        javax.swing.JFrame.setDefaultLookAndFeelDecorated(true);
+        javax.swing.JDialog.setDefaultLookAndFeelDecorated(true);
         SwingUtilities.invokeLater(() -> {
             MainFrame frame = new MainFrame();
             frame.setVisible(true);

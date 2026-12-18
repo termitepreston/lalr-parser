@@ -32,7 +32,7 @@ final class DfaCanvas extends PanZoomCanvas {
     record Node(int id, String title, List<LatexCell> labels) {
     }
 
-    record Edge(int source, int target, String label) {
+    record Edge(int source, int target, LatexCell label) {
     }
 
     private record LabelVisual(TeXIcon icon, String fallback, int width, int height) {
@@ -59,6 +59,7 @@ final class DfaCanvas extends PanZoomCanvas {
     private List<Edge> edges = List.of();
     private final Map<Integer, NodeVisual> visuals = new LinkedHashMap<>();
     private final Map<Integer, List<Integer>> adjacency = new HashMap<>();
+    private final Map<Edge, TeXIcon> edgeIcons = new HashMap<>();
     private int startId;
     private int selectedId = -1;
     private Consumer<Integer> selectionListener = ignored -> {
@@ -105,6 +106,10 @@ final class DfaCanvas extends PanZoomCanvas {
         edges = List.of();
         visuals.clear();
         adjacency.clear();
+        edgeIcons.clear();
+        for (Edge edge : edges) {
+            edgeIcons.put(edge, Latex.icon(edge.label().tex(), 12f));
+        }
         selectedId = -1;
         setContentBounds(new Rectangle2D.Double(0, 0, 1, 1));
         repaint();
@@ -224,7 +229,7 @@ final class DfaCanvas extends PanZoomCanvas {
             if (source == null || target == null) {
                 continue;
             }
-            drawEdge(graphics, source, target, edge.label(), edgeColor, nodeFill, textColor);
+            drawEdge(graphics, source, target, edge, edgeColor, nodeFill, textColor);
         }
 
         for (NodeVisual visual : visuals.values()) {
@@ -269,7 +274,7 @@ final class DfaCanvas extends PanZoomCanvas {
             Graphics2D graphics,
             NodeVisual source,
             NodeVisual target,
-            String label,
+            Edge edge,
             Color edgeColor,
             Color labelBackground,
             Color textColor) {
@@ -279,7 +284,7 @@ final class DfaCanvas extends PanZoomCanvas {
             double x = source.bounds.getCenterX();
             double y = source.bounds.y;
             graphics.drawArc((int) (x - 30), (int) (y - 34), 60, 40, 0, 180);
-            drawEdgeLabel(graphics, x, y - 38, label, labelBackground, textColor);
+            drawEdgeLabel(graphics, x, y - 38, edge, labelBackground, textColor);
             return;
         }
         Point2D.Double sourceCenter = center(source.bounds);
@@ -290,7 +295,7 @@ final class DfaCanvas extends PanZoomCanvas {
         drawArrowHead(graphics, start, end, edgeColor);
         double labelX = (start.x + end.x) / 2.0;
         double labelY = (start.y + end.y) / 2.0;
-        drawEdgeLabel(graphics, labelX, labelY, label, labelBackground, textColor);
+        drawEdgeLabel(graphics, labelX, labelY, edge, labelBackground, textColor);
     }
 
     private void drawArrowHead(Graphics2D graphics, Point2D start, Point2D end, Color color) {
@@ -313,25 +318,41 @@ final class DfaCanvas extends PanZoomCanvas {
             Graphics2D graphics,
             double x,
             double y,
-            String label,
+            Edge edge,
             Color background,
             Color textColor) {
-        FontMetrics metrics = graphics.getFontMetrics();
-        int width = metrics.stringWidth(label);
-        int height = metrics.getHeight();
-        graphics.setColor(background);
-        graphics.fillRoundRect(
-                (int) x - width / 2 - 3,
-                (int) y - metrics.getAscent() - 2,
-                width + 6,
-                height + 2,
-                5,
-                5);
-        graphics.setColor(textColor);
-        graphics.drawString(
-                label,
-                (float) x - width / 2.0f,
-                (float) y);
+        TeXIcon icon = edgeIcons.get(edge);
+        if (icon != null) {
+            int width = icon.getIconWidth();
+            int height = icon.getIconHeight();
+            graphics.setColor(background);
+            graphics.fillRoundRect(
+                    (int) x - width / 2 - 3,
+                    (int) y - height / 2 - 2,
+                    width + 6,
+                    height + 4,
+                    5,
+                    5);
+            icon.paintIcon(this, graphics, (int) x - width / 2, (int) y - height / 2);
+        } else {
+            FontMetrics metrics = graphics.getFontMetrics();
+            String label = edge.label().fallback();
+            int width = metrics.stringWidth(label);
+            int height = metrics.getHeight();
+            graphics.setColor(background);
+            graphics.fillRoundRect(
+                    (int) x - width / 2 - 3,
+                    (int) y - height / 2 - 2,
+                    width + 6,
+                    height + 4,
+                    5,
+                    5);
+            graphics.setColor(textColor);
+            graphics.drawString(
+                    label,
+                    (float) x - width / 2.0f,
+                    (float) (y + (metrics.getAscent() - metrics.getDescent()) / 2.0));
+        }
     }
 
     private Point2D.Double borderPoint(

@@ -97,6 +97,10 @@ public final class Latex {
         return "\\varepsilon";
     }
 
+    public static String transition(Symbol symbol, int targetState) {
+        return "\\text{on }" + symbol(symbol) + "\\;\\rightarrow\\;\\text{state }" + targetState;
+    }
+
     public static String text(String value) {
         return "\\text{" + escapeText(value) + "}";
     }

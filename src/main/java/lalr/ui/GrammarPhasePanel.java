@@ -4,6 +4,8 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.List;
 
 import javax.swing.BorderFactory;
@@ -28,6 +30,7 @@ final class GrammarPhasePanel extends JPanel {
     private final JPanel augmentedPanel;
     private final JButton analyzeButton;
     private boolean suppressEditorEvents;
+    private List<Diagnostic> currentDiagnostics = List.of();
 
     GrammarPhasePanel(AnalysisPanel owner) {
         this.owner = owner;
@@ -69,12 +72,30 @@ final class GrammarPhasePanel extends JPanel {
                 editorChanged();
             }
         });
+        UndoSupport.install(editor);
 
         diagnostics = new JTextArea(3, 80);
         diagnostics.setEditable(false);
         diagnostics.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-        diagnostics.setLineWrap(true);
-        diagnostics.setWrapStyleWord(true);
+        diagnostics.setLineWrap(false);
+        diagnostics.setToolTipText("Click a diagnostic to jump to its source location.");
+        diagnostics.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent event) {
+                int offset = diagnostics.viewToModel2D(event.getPoint());
+                if (offset < 0) {
+                    return;
+                }
+                try {
+                    int line = diagnostics.getLineOfOffset(offset);
+                    if (line >= 0 && line < currentDiagnostics.size()) {
+                        jumpTo(currentDiagnostics.get(line));
+                    }
+                } catch (javax.swing.text.BadLocationException ignored) {
+                    // The click did not map to a diagnostic line.
+                }
+            }
+        });
         JScrollPane diagnosticsScroll = new JScrollPane(diagnostics);
         diagnosticsScroll.setBorder(BorderFactory.createTitledBorder("Diagnostics"));
 
@@ -129,7 +150,12 @@ final class GrammarPhasePanel extends JPanel {
         analyzeButton.setEnabled(enabled);
     }
 
+    void setEditorEnabled(boolean enabled) {
+        editor.setEditable(enabled);
+    }
+
     void showDiagnostics(List<Diagnostic> list) {
+        currentDiagnostics = List.copyOf(list);
         if (list.isEmpty()) {
             diagnostics.setText("");
             return;
@@ -143,8 +169,29 @@ final class GrammarPhasePanel extends JPanel {
     }
 
     void clearResults() {
+        currentDiagnostics = List.of();
         diagnostics.setText("");
         showPlaceholder();
+    }
+
+    private void jumpTo(Diagnostic diagnostic) {
+        if (!diagnostic.location().isPresent()) {
+            return;
+        }
+        int line = diagnostic.location().line();
+        int column = diagnostic.location().column();
+        if (line < 1 || line > editor.getLineCount()) {
+            return;
+        }
+        try {
+            int lineStart = editor.getLineStartOffset(line - 1);
+            int lineEnd = editor.getLineEndOffset(line - 1);
+            int offset = Math.min(lineEnd, lineStart + Math.max(0, column - 1));
+            editor.setCaretPosition(offset);
+            editor.requestFocusInWindow();
+        } catch (javax.swing.text.BadLocationException ignored) {
+            // The diagnostic's source location cannot be mapped into the current editor.
+        }
     }
 
     void showAnalysis(AnalysisResult analysis) {
@@ -153,11 +200,6 @@ final class GrammarPhasePanel extends JPanel {
             showPlaceholder();
             return;
         }
-        JLabel title = new JLabel("Augmented grammar");
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 14f));
-        title.setAlignmentX(Component.LEFT_ALIGNMENT);
-        augmentedPanel.add(title);
-        augmentedPanel.add(javax.swing.Box.createVerticalStrut(8));
         for (Production production : analysis.grammar().productions()) {
             LatexLabel label = new LatexLabel(
                     Latex.production(production, true),

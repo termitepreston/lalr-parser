@@ -34,8 +34,8 @@ public final class SampleCatalog {
     }
 
     private static final Map<String, String> LABELS = Map.of(
-            "a", "A — LALR(1) but not SLR(1)",
-            "b", "B — LR(1) but not LALR(1)",
+            "a", "A — LALR(1) not SLR(1)",
+            "b", "B — LR(1) not LALR(1)",
             "c", "C — Expression grammar",
             "d", "D — Epsilon grammar");
 

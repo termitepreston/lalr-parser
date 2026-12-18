@@ -225,7 +225,10 @@ final class ItemSetsPhasePanel extends JPanel {
             int targetId = target instanceof Lr0State lr0State
                     ? lr0State.id()
                     : ((Lr1State) target).id();
-            edges.add(new DfaCanvas.Edge(sourceId, targetId, entry.getKey().name()));
+            edges.add(new DfaCanvas.Edge(
+                    sourceId,
+                    targetId,
+                    new LatexCell(Latex.symbol(entry.getKey()), entry.getKey().name())));
         }
     }
 
@@ -264,7 +267,7 @@ final class ItemSetsPhasePanel extends JPanel {
         }
         JLabel title;
         List<LatexCell> items = new ArrayList<>();
-        List<String> transitions = new ArrayList<>();
+        List<TransitionDisplay> transitions = new ArrayList<>();
         if (viewType == ViewType.LR0) {
             Lr0State state = analysis.lr0().state(selectedState);
             title = new JLabel("State " + selectedState + " — complete LR(0) item set");
@@ -272,7 +275,7 @@ final class ItemSetsPhasePanel extends JPanel {
                 items.add(new LatexCell(Latex.item(item), item.display()));
             }
             for (Map.Entry<Symbol, Lr0State> entry : state.transitions().entrySet()) {
-                transitions.add(entry.getKey().name() + " → state " + entry.getValue().id());
+                transitions.add(new TransitionDisplay(entry.getKey(), entry.getValue().id()));
             }
         } else {
             Lr1State state = analysis.clr().state(selectedState);
@@ -281,7 +284,7 @@ final class ItemSetsPhasePanel extends JPanel {
                 items.add(new LatexCell(Latex.item(item), item.display()));
             }
             for (Map.Entry<Symbol, Lr1State> entry : state.transitions().entrySet()) {
-                transitions.add(entry.getKey().name() + " → state " + entry.getValue().id());
+                transitions.add(new TransitionDisplay(entry.getKey(), entry.getValue().id()));
             }
         }
         title.setFont(title.getFont().deriveFont(Font.BOLD, 14f));
@@ -304,8 +307,11 @@ final class ItemSetsPhasePanel extends JPanel {
             none.setAlignmentX(Component.LEFT_ALIGNMENT);
             detailPanel.add(none);
         } else {
-            for (String transition : transitions) {
-                JLabel label = new JLabel(transition);
+            for (TransitionDisplay transition : transitions) {
+                LatexLabel label = new LatexLabel(
+                        Latex.transition(transition.symbol(), transition.targetState()),
+                        "on " + transition.symbol().name() + " → state " + transition.targetState(),
+                        13f);
                 label.setAlignmentX(Component.LEFT_ALIGNMENT);
                 detailPanel.add(label);
             }
@@ -337,6 +343,7 @@ final class ItemSetsPhasePanel extends JPanel {
             add(heading);
             if (analysis != null) {
                 List<LatexCell> cells = new ArrayList<>();
+                List<String> transitionSymbols = new ArrayList<>();
                 if (viewType == ViewType.LR0) {
                     Lr0State state = analysis.lr0().state(value);
                     Iterable<Lr0Item> items = showClosure.isSelected()
@@ -351,14 +358,35 @@ final class ItemSetsPhasePanel extends JPanel {
                         cells.add(new LatexCell(Latex.item(item), item.display()));
                     }
                 }
+                if (viewType == ViewType.LR0) {
+                    for (Symbol symbol : analysis.lr0().state(value).transitions().keySet()) {
+                        transitionSymbols.add(symbol.name());
+                    }
+                } else {
+                    for (Symbol symbol : analysis.clr().state(value).transitions().keySet()) {
+                        transitionSymbols.add(symbol.name());
+                    }
+                }
                 for (LatexCell cell : cells) {
                     LatexLabel label = new LatexLabel(cell.tex(), cell.fallback(), 13f);
                     label.setAlignmentX(Component.LEFT_ALIGNMENT);
                     add(label);
                     add(Box.createVerticalStrut(2));
                 }
+                add(Box.createVerticalStrut(2));
+                JLabel transitions = new JLabel(transitionSymbols.isEmpty()
+                        ? "no transitions"
+                        : "→ " + String.join(", ", transitionSymbols));
+                transitions.setAlignmentX(Component.LEFT_ALIGNMENT);
+                transitions.setForeground(isSelected
+                        ? list.getSelectionForeground()
+                        : javax.swing.UIManager.getColor("Label.disabledForeground"));
+                add(transitions);
             }
             return this;
         }
+    }
+
+    private record TransitionDisplay(Symbol symbol, int targetState) {
     }
 }

@@ -7,7 +7,7 @@ import org.scilab.forge.jlatexmath.TeXIcon;
 
 public final class LatexLabel extends JLabel {
     private final float size;
-    private final String fallback;
+    private String fallback;
 
     public LatexLabel(String tex, String fallback) {
         this(tex, fallback, Latex.DEFAULT_SIZE);
@@ -23,6 +23,11 @@ public final class LatexLabel extends JLabel {
     }
 
     public void update(String tex) {
+        update(tex, fallback);
+    }
+
+    public void update(String tex, String newFallback) {
+        fallback = newFallback == null ? "" : newFallback;
         TeXIcon icon = Latex.icon(tex, size);
         if (icon != null) {
             setIcon(icon);
@@ -34,5 +39,10 @@ public final class LatexLabel extends JLabel {
             setToolTipText(fallback);
         }
     }
-}
 
+    public void clear() {
+        setIcon(null);
+        setText("");
+        setToolTipText(null);
+    }
+}

@@ -5,10 +5,12 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
+import javax.swing.SwingWorker;
 
 import lalr.core.analysis.AnalysisResult;
 import lalr.core.analysis.Analyzer;
@@ -41,6 +43,7 @@ final class AnalysisPanel extends JPanel {
     private Path inputFile;
     private String savedGrammarText = "";
     private String savedInputText = "";
+    private boolean analyzing;
 
     AnalysisPanel(MainFrame frame) {
         this.frame = frame;
@@ -141,23 +144,76 @@ final class AnalysisPanel extends JPanel {
     }
 
     void analyze() {
-        GrammarParseResult parsed = new GrammarReader().read(grammarPhase.grammarText());
-        grammarPhase.showDiagnostics(parsed.diagnostics());
-        if (!parsed.isValid()) {
-            analysis = null;
-            parseResult = null;
-            grammarPhase.showAnalysis(null);
-            clearResultPanels();
-            setStatus("Grammar has errors (" + parsed.errors().size() + ").");
+        if (analyzing) {
             return;
         }
+        String text = grammarPhase.grammarText();
+        if (frame == null) {
+            applyOutcome(computeAnalysis(text));
+            return;
+        }
+        analyzing = true;
+        grammarPhase.setEditorEnabled(false);
+        grammarPhase.setAnalyzeEnabled(false);
+        setStatus("Analyzing…");
+        SwingWorker<AnalysisOutcome, Void> worker = new SwingWorker<>() {
+            @Override
+            protected AnalysisOutcome doInBackground() {
+                return computeAnalysis(text);
+            }
 
-        AnalysisResult built;
+            @Override
+            protected void done() {
+                grammarPhase.setEditorEnabled(true);
+                grammarPhase.setAnalyzeEnabled(true);
+                analyzing = false;
+                if (!grammarPhase.grammarText().equals(text)) {
+                    setStatus("Analysis discarded because the grammar changed.");
+                    return;
+                }
+                try {
+                    applyOutcome(get());
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    setStatus("Analysis interrupted.");
+                } catch (ExecutionException exception) {
+                    showAnalysisFailure(exception.getCause() == null
+                            ? exception.getMessage()
+                            : exception.getCause().getMessage());
+                }
+            }
+        };
+        worker.execute();
+    }
+
+    private AnalysisOutcome computeAnalysis(String text) {
         try {
-            built = Analyzer.analyze(parsed.grammar());
+            GrammarParseResult parsed = new GrammarReader().read(text);
+            if (!parsed.isValid()) {
+                return new AnalysisOutcome(parsed, null, null);
+            }
+            try {
+                return new AnalysisOutcome(parsed, Analyzer.analyze(parsed.grammar()), null);
+            } catch (RuntimeException exception) {
+                return new AnalysisOutcome(parsed, null, exception);
+            }
         } catch (RuntimeException exception) {
+            return new AnalysisOutcome(null, null, exception);
+        }
+    }
+
+    private void applyOutcome(AnalysisOutcome outcome) {
+        GrammarParseResult parsed = outcome.parsed();
+        if (parsed == null) {
+            showAnalysisFailure(outcome.failure() == null
+                    ? "Analysis failed."
+                    : outcome.failure().getMessage());
+            return;
+        }
+        grammarPhase.showDiagnostics(parsed.diagnostics());
+        if (outcome.failure() != null) {
             List<Diagnostic> diagnostics = new ArrayList<>(parsed.diagnostics());
-            diagnostics.add(Diagnostic.error("Analysis failed: " + exception.getMessage()));
+            diagnostics.add(Diagnostic.error("Analysis failed: " + outcome.failure().getMessage()));
             grammarPhase.showDiagnostics(diagnostics);
             analysis = null;
             parseResult = null;
@@ -166,7 +222,15 @@ final class AnalysisPanel extends JPanel {
             setStatus("Analysis failed.");
             return;
         }
-
+        if (!parsed.isValid()) {
+            analysis = null;
+            parseResult = null;
+            grammarPhase.showAnalysis(null);
+            clearResultPanels();
+            setStatus("Grammar has errors (" + parsed.errors().size() + ").");
+            return;
+        }
+        AnalysisResult built = outcome.built();
         analysis = built;
         parseResult = null;
         grammarPhase.showAnalysis(built);
@@ -179,6 +243,22 @@ final class AnalysisPanel extends JPanel {
         parsePhase.clearParseResult();
         parsePhase.updateSimulationAvailability(built, parsePhase.mode());
         setStatus("Analysis complete.");
+    }
+
+    private void showAnalysisFailure(String message) {
+        grammarPhase.showDiagnostics(List.of(Diagnostic.error(
+                message == null ? "Analysis failed." : "Analysis failed: " + message)));
+        analysis = null;
+        parseResult = null;
+        grammarPhase.showAnalysis(null);
+        clearResultPanels();
+        setStatus("Analysis failed.");
+    }
+
+    private record AnalysisOutcome(
+            GrammarParseResult parsed,
+            AnalysisResult built,
+            RuntimeException failure) {
     }
 
     void simulate() {
@@ -198,9 +278,6 @@ final class AnalysisPanel extends JPanel {
             parseResult = result;
             parseTreePhase.clear();
             parsePhase.showParseResult(result, analysis.grammar());
-            if (result.status() == ParseStatus.ACCEPT) {
-                parseTreePhase.setTree(result.tree());
-            }
             setStatus(result.message());
         } catch (InputException exception) {
             parseResult = null;
@@ -222,6 +299,12 @@ final class AnalysisPanel extends JPanel {
         }
     }
 
+    void parseStepChanged(boolean atAccept) {
+        if (atAccept && parseResult != null && parseResult.accepted()) {
+            parseTreePhase.setTree(parseResult.tree());
+        }
+    }
+
     void loadSample(SampleCatalog.Sample sample) {
         this.sample = sample;
         grammarPhase.setGrammarText(sample.grammar());
@@ -229,8 +312,8 @@ final class AnalysisPanel extends JPanel {
         SampleCatalog.SampleCase defaultCase = sample.defaultCase();
         String defaultInput = defaultCase == null ? "" : defaultCase.input();
         parsePhase.setInputText(defaultInput);
-        savedGrammarText = sample.grammar();
-        savedInputText = defaultInput;
+        savedGrammarText = "";
+        savedInputText = "";
         grammarFile = null;
         inputFile = null;
         analysis = null;
@@ -244,7 +327,7 @@ final class AnalysisPanel extends JPanel {
 
     void loadSampleCase(SampleCatalog.SampleCase sampleCase) {
         parsePhase.setInputText(sampleCase.input());
-        savedInputText = sampleCase.input();
+        savedInputText = "";
         inputFile = null;
         parseResult = null;
         parsePhase.clearParseResult();
@@ -291,7 +374,7 @@ final class AnalysisPanel extends JPanel {
                     "Save Grammar",
                     path == null ? "grammar.bnf" : path.getFileName().toString(),
                     "Grammar files (*.bnf, *.txt)",
-                    "bnf");
+                    "bnf", "bnf", "txt");
             if (path == null) {
                 return false;
             }
@@ -322,7 +405,7 @@ final class AnalysisPanel extends JPanel {
                     "Save Input",
                     path == null ? "input.txt" : path.getFileName().toString(),
                     "Input files (*.txt)",
-                    "txt");
+                    "txt", "txt");
             if (path == null) {
                 return false;
             }

@@ -19,6 +19,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
@@ -40,6 +41,7 @@ final class TablesPhasePanel extends JPanel {
     private final JTextArea conflictArea = new JTextArea(8, 40);
     private final JPanel followRows = new JPanel();
     private final JScrollPane followScroll;
+    private final JSplitPane detailSplit;
     private final JLabel status = new JLabel();
     private AnalysisResult analysis;
 
@@ -74,7 +76,7 @@ final class TablesPhasePanel extends JPanel {
         followScroll = new JScrollPane(followRows);
         followScroll.setBorder(BorderFactory.createTitledBorder("FOLLOW sets (SLR(1))"));
 
-        JSplitPane detailSplit = new JSplitPane(
+        detailSplit = new JSplitPane(
                 JSplitPane.HORIZONTAL_SPLIT, conflictScroll, followScroll);
         detailSplit.setResizeWeight(0.63);
         detailSplit.setBorder(null);
@@ -175,6 +177,9 @@ final class TablesPhasePanel extends JPanel {
                 followRows.add(label);
                 followRows.add(Box.createVerticalStrut(4));
             }
+            SwingUtilities.invokeLater(() -> detailSplit.setDividerLocation(0.63));
+        } else {
+            SwingUtilities.invokeLater(() -> detailSplit.setDividerLocation(1.0));
         }
         followRows.revalidate();
         followRows.repaint();
