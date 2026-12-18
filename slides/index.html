@@ -1,0 +1,1550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Group 9 · LALR(1) Parser</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app" id="deckApp">
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <main class="stage" aria-label="Group 9 LALR(1) Parser presentation">
+    <div class="deck" id="deck" aria-live="off">
+
+      <!-- ============================================================ 01 · TITLE -->
+      <section class="slide title-slide accent-cyan" id="slide-1"
+               data-title="Title · Group 9" data-summary="LALR(1) Parsing: compact states, sharp lookaheads, live demo cue." data-duration="30">
+        <div class="title-grid">
+          <div class="title-copy">
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-graduation-cap"></use></svg>Group 9 · Compiler Design · December 2026</p>
+            <h1><span class="title-grad">LALR(1)</span><span class="title-line">Parsing</span></h1>
+            <p class="title-lede">Compact LR(0) states, LR(1)-precise lookaheads — and the one time that compromise breaks.</p>
+            <div class="title-pills">
+              <span class="chip"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-layers"></use></svg>same 10 states as SLR(1)</span>
+              <span class="chip"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-eye"></use></svg>propagated lookaheads</span>
+              <span class="chip"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-target"></use></svg>SLR blocked, LALR parses (a)</span>
+            </div>
+            <div class="live-cue" role="note" aria-label="Live demo cue">
+              <span class="live-orb" aria-hidden="true"><span></span></span>
+              <div class="live-copy">
+                <span class="live-kicker">Live demo cue</span>
+                <p>At the slide 12 cue, the real application takes over: Sample (a) → Analyze → Parse <code class="inline-code">id = id</code>.</p>
+              </div>
+              <svg class="icon live-icon" aria-hidden="true"><use href="#i-circle-play"></use></svg>
+            </div>
+            <p class="start-hint"><span class="kbd">→</span><span class="kbd">Space</span> to advance <span class="dot-sep">·</span> <span class="kbd">?</span> for controls <span class="dot-sep">·</span> 15 slides <span class="dot-sep">·</span> ≈ 19 min</p>
+          </div>
+
+          <aside class="title-art" aria-hidden="true">
+            <div class="art-ring ring-a"></div>
+            <div class="art-ring ring-b"></div>
+            <div class="art-orb orb-a"></div>
+            <div class="art-orb orb-b"></div>
+            <div class="art-eyebrow"><svg class="icon icon-sm"><use href="#i-eye"></use></svg>lookahead, not state count</div>
+            <div class="art-card">
+              <div class="art-card-head"><span>grammar (a) · state 1</span><span class="art-tag">kernel</span></div>
+              <div class="art-item"><span class="br">[</span><span class="nt">L</span><span class="arrow">→</span><span class="tm">*</span><span class="dot">•</span><span class="nt">R</span><span class="br">]</span></div>
+              <div class="art-rule"></div>
+              <div class="art-la-label">final lookahead set</div>
+              <div class="art-la"><span class="la-chip">=</span><span class="la-chip dollar">$</span></div>
+              <div class="art-origin"><span><i class="origin-dot eq"></i>spontaneous via FIRST</span><span><i class="origin-dot dollar"></i>propagated via #</span></div>
+            </div>
+            <div class="art-float float-a"><span class="la-chip">=</span><span>spontaneous</span></div>
+            <div class="art-float float-b"><span class="la-chip dollar">$</span><span>from state 0</span></div>
+            <div class="art-float float-c"><span class="state-dot">4</span><span>[R→L•] only $</span></div>
+            <div class="art-caption">10 LR(0) states → 10 LALR(1) states <span class="vs">vs</span> 14 canonical LR(1) states</div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ============================================================ 02 · POSITION -->
+      <section class="slide accent-cyan" id="slide-2"
+               data-title="The idea · LALR(1)'s position" data-summary="SLR(1) vs LALR(1) vs CLR(1): same parser, different lookahead precision." data-duration="75">
+        <header class="slide-head">
+          <div>
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>The idea</p>
+            <h2>LALR(1): the middle ground</h2>
+          </div>
+          <p class="head-note">All three modes drive the same LR parser. What changes is <strong>how precise each reduction's lookahead is</strong> — and how many states it costs.</p>
+        </header>
+
+        <div class="compare-grid">
+          <article class="mode-card panel" data-reveal="0">
+            <div class="mode-topline"><span class="mode-rank">01</span><span class="mode-name">SLR(1)</span><span class="mode-notch">simplest</span></div>
+            <p class="mode-copy">Uses the <strong>LR(0) automaton</strong>. A completed item <span class="item-inline">[A → α •]</span> reduces on <span class="math">FOLLOW(A)</span>.</p>
+            <dl class="mode-facts">
+              <div><dt>States</dt><dd>same as LR(0)</dd></div>
+              <div><dt>Lookahead</dt><dd>one FOLLOW set per nonterminal</dd></div>
+              <div><dt>Grammar (a)</dt><dd><span class="num-chip">10</span> states · <span class="badge-bad">1 S/R</span></dd></div>
+            </dl>
+            <div class="mode-foot"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-ban"></use></svg>Cannot parse grammar (a)</div>
+          </article>
+
+          <article class="mode-card panel is-center" data-reveal="1">
+            <div class="mode-topline"><span class="mode-rank">02</span><span class="mode-name">LALR(1)</span><span class="mode-notch">the workhorse</span></div>
+            <p class="mode-copy">Keeps the <strong>LR(0) states</strong>, but every kernel item carries a <strong>propagated lookahead set</strong>. Reductions use those per-item sets.</p>
+            <dl class="mode-facts">
+              <div><dt>States</dt><dd>same as LR(0)</dd></div>
+              <div><dt>Lookahead</dt><dd>per kernel item, computed by propagation</dd></div>
+              <div><dt>Grammar (a)</dt><dd><span class="num-chip">10</span> states · <span class="badge-good">0 conflicts</span></dd></div>
+            </dl>
+            <div class="mode-foot"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"></use></svg>Yacc / Bison default construction</div>
+          </article>
+
+          <article class="mode-card panel" data-reveal="2">
+            <div class="mode-topline"><span class="mode-rank">03</span><span class="mode-name">CLR(1)</span><span class="mode-notch">most precise</span></div>
+            <p class="mode-copy">Builds the <strong>canonical LR(1) automaton</strong>. Every state keeps its own full LR(1) item set and lookaheads.</p>
+            <dl class="mode-facts">
+              <div><dt>States</dt><dd>canonical LR(1) count</dd></div>
+              <div><dt>Lookahead</dt><dd>per canonical state and item</dd></div>
+              <div><dt>Grammar (a)</dt><dd><span class="num-chip">14</span> states · <span class="badge-good">0 conflicts</span></dd></div>
+            </dl>
+            <div class="mode-foot"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-layers"></use></svg>Four extra states for the same language</div>
+          </article>
+        </div>
+
+        <div class="compare-foot" data-reveal="3">
+          <div class="formula-card">
+            <span class="formula-label">LALR(1), in one line</span>
+            <p><span class="formula-part">same LR(0) automaton</span><span class="formula-op">+</span><span class="formula-part">per-kernel lookaheads</span><span class="formula-op">=</span><span class="formula-part is-accent">SLR's state count, CLR's precision</span></p>
+          </div>
+          <div class="foot-note"><strong>Careful:</strong> LALR(1) does not build canonical LR(1) states and merge them. Merging is a test oracle; the production algorithm is propagation.</div>
+        </div>
+
+        <div class="core-insight panel" data-reveal="3">
+          <div class="core-insight-head"><span>What lives on a state?</span><span class="tiny">the state / lookahead distinction</span></div>
+          <div class="core-insight-grid">
+            <div><span class="insight-mode">SLR(1)</span><p>LR(0) item set only. The reduce lookahead comes from <span class="math">FOLLOW(A)</span>, a global set.</p></div>
+            <div><span class="insight-mode">LALR(1)</span><p>LR(0) item set plus a propagated lookahead set on each kernel item.</p></div>
+            <div><span class="insight-mode">CLR(1)</span><p>Full LR(1) items. Lookaheads live inside the state, so contexts can split it.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ 03 · GRAMMAR A AUTOMATON -->
+      <section class="slide accent-amber" id="slide-3"
+               data-title="Grammar (a) · the LR(0) automaton" data-summary="The canonical LALR-but-not-SLR grammar and its 10-state automaton." data-duration="60">
+        <header class="slide-head">
+          <div>
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-network"></use></svg>Grammar (a)</p>
+            <h2>The LALR-but-not-SLR grammar</h2>
+          </div>
+          <p class="head-note">Ten LR(0) states. Canonical LR(1) needs fourteen. The whole difference hides in two completed items.</p>
+        </header>
+
+        <div class="a-layout">
+          <div class="a-left">
+            <div class="prod-card panel">
+              <div class="prod-head"><span>grammar (a)</span><span class="tiny">a.bnf · numbered as in the tool</span></div>
+              <div class="prod-list">
+                <div class="prod"><span class="prod-num">(0)</span><span class="prod-rhs"><span class="nt">S'</span> <span class="arrow">→</span> <span class="nt">S</span></span></div>
+                <div class="prod"><span class="prod-num">(1)</span><span class="prod-rhs"><span class="nt">S</span> <span class="arrow">→</span> <span class="nt">L</span> <span class="tm">=</span> <span class="nt">R</span></span></div>
+                <div class="prod"><span class="prod-num">(2)</span><span class="prod-rhs"><span class="nt">S</span> <span class="arrow">→</span> <span class="nt">R</span></span></div>
+                <div class="prod"><span class="prod-num">(3)</span><span class="prod-rhs"><span class="nt">L</span> <span class="arrow">→</span> <span class="tm">*</span> <span class="nt">R</span></span></div>
+                <div class="prod"><span class="prod-num">(4)</span><span class="prod-rhs"><span class="nt">L</span> <span class="arrow">→</span> <span class="tm">id</span></span></div>
+                <div class="prod"><span class="prod-num">(5)</span><span class="prod-rhs"><span class="nt">R</span> <span class="arrow">→</span> <span class="nt">L</span></span></div>
+              </div>
+              <p class="prod-note">Production 0 is synthetic. The start symbol is the first left-hand side, <strong>S</strong>.</p>
+            </div>
+
+            <div class="stat-row">
+              <div class="stat"><strong>10</strong><span>LR(0) = SLR = LALR states</span></div>
+              <div class="stat"><strong>14</strong><span>CLR(1) states</span></div>
+              <div class="stat is-bad"><strong>1</strong><span>SLR conflict cell</span></div>
+            </div>
+
+            <div class="kernel-legend panel">
+              <div class="legend-title">The two completed items in state 4</div>
+              <div class="legend-row"><span class="state-dot">4</span><span class="item">[S → L • = R]</span><span class="item">[R → L •]</span></div>
+              <div class="legend-row"><span class="state-dot amber">6</span><span class="item">[R → L •]</span><span class="legend-alone">alone, but in another context</span></div>
+              <p class="legend-note">Same kernel item in 4 and 6 — different lookahead sets. That difference is what propagation finds next.</p>
+            </div>
+          </div>
+
+          <div class="automaton-panel panel">
+            <div class="automaton-head"><span>LR(0) automaton</span><span class="tiny"><span class="legend-swatch"></span>states 4 and 6 highlighted</span></div>
+            <div class="automaton-svg" data-diagram="grammar-a"><svg class="automaton-graph" xmlns="http://www.w3.org/2000/svg" viewBox="0.00 0.00 455.00 436.00" role="img" aria-label="LR(0) automaton for grammar (a): ten states. States 4 and 6 are highlighted.">
+<g id="diagramA-graph0" class="graph" transform="scale(1 1) rotate(0) translate(8.64 427.44)">
+<g id="diagramA-node1" class="node">
+<ellipse fill="#0d2a37" stroke="#63e6d6" stroke-width="2.6" cx="285.88" cy="-397.92" rx="20.88" ry="20.88"/>
+<text xml:space="preserve" text-anchor="middle" x="285.88" y="-392.84" font-family="DejaVu Sans" font-size="16.00" fill="#eef4ff">0</text>
+</g>
+<g id="diagramA-node2" class="node">
+<ellipse fill="#0d2a37" stroke="#63e6d6" stroke-width="2.6" cx="67.88" cy="-115.14" rx="20.88" ry="20.88"/>
+<text xml:space="preserve" text-anchor="middle" x="67.88" y="-110.06" font-family="DejaVu Sans" font-size="16.00" fill="#eef4ff">1</text>
+</g>
+<g id="diagramA-edge1" class="edge">
+<path fill="none" stroke="#6f87aa" stroke-width="1.25" d="M265.72,-389.68C238.84,-379.13 191.24,-357.14 161.88,-324.54 113.45,-270.76 86.32,-187.86 74.72,-144.61"/>
+<polygon fill="#6f87aa" stroke="#6f87aa" stroke-width="1.25" points="76.93,-144.06 73.08,-138.34 72.52,-145.21 76.93,-144.06"/>
+<text xml:space="preserve" text-anchor="middle" x="123.18" y="-252.9" font-family="DejaVu Sans" font-size="12.50" fill="#9db0cf">*</text>
+</g>
+<g id="diagramA-node3" class="node">
+<ellipse fill="#11213b" stroke="#3a5580" stroke-width="1.8" cx="166.88" cy="-20.88" rx="20.88" ry="20.88"/>
+<text xml:space="preserve" text-anchor="middle" x="166.88" y="-15.8" font-family="DejaVu Sans" font-size="16.00" fill="#eef4ff">2</text>
+</g>
+<g id="diagramA-edge2" class="edge">
+<path fill="none" stroke="#6f87aa" stroke-width="1.25" d="M285.88,-376.03C285.88,-357.33 285.88,-329.17 285.88,-304.66 285.88,-304.66 285.88,-304.66 285.88,-114.14 285.88,-68.45 230.41,-42.14 195.21,-30.05"/>
+<polygon fill="#6f87aa" stroke="#6f87aa" stroke-width="1.25" points="196.29,-28.01 189.41,-28.14 194.87,-32.33 196.29,-28.01"/>
+<text xml:space="preserve" text-anchor="middle" x="290.38" y="-205.77" font-family="DejaVu Sans" font-size="12.50" fill="#9db0cf">id</text>
+</g>
+<g id="diagramA-node4" class="node">
+<ellipse fill="#11213b" stroke="#3a5580" stroke-width="1.8" cx="347.88" cy="-303.66" rx="20.88" ry="20.88"/>
+<text xml:space="preserve" text-anchor="middle" x="347.88" y="-298.58" font-family="DejaVu Sans" font-size="16.00" fill="#eef4ff">3</text>
+</g>
+<g id="diagramA-edge3" class="edge">
+<path fill="none" stroke="#6f87aa" stroke-width="1.25" d="M297.54,-379.57C307.15,-365.26 320.9,-344.81 331.6,-328.89"/>
+<polygon fill="#6f87aa" stroke="#6f87aa" stroke-width="1.25" points="333.48,-330.17 335.22,-323.51 329.7,-327.63 333.48,-330.17"/>
+<text xml:space="preserve" text-anchor="middle" x="324.34" y="-347.16" font-family="DejaVu Sans" font-size="12.50" fill="#9db0cf">S</text>
+</g>
+<g id="diagramA-node5" class="node">
+<ellipse fill="#2a2214" stroke="#f6c76a" stroke-width="2.8" cx="195.88" cy="-303.66" rx="20.88" ry="20.88"/>
+<text xml:space="preserve" text-anchor="middle" x="195.88" y="-298.58" font-family="DejaVu Sans" font-size="16.00" fill="#eef4ff">4</text>
+</g>
+<g id="diagramA-edge4" class="edge">
+<path fill="none" stroke="#6f87aa" stroke-width="1.25" d="M271.02,-381.69C256.17,-366.46 233.21,-342.93 216.58,-325.88"/>
+<polygon fill="#6f87aa" stroke="#6f87aa" stroke-width="1.25" points="218.25,-324.34 212.08,-321.27 215,-327.51 218.25,-324.34"/>
+<text xml:space="preserve" text-anchor="middle" x="249.64" y="-347.16" font-family="DejaVu Sans" font-size="12.50" fill="#9db0cf">L</text>
+</g>
+<g id="diagramA-node6" class="node">
+<ellipse fill="#11213b" stroke="#3a5580" stroke-width="1.8" cx="416.88" cy="-303.66" rx="20.88" ry="20.88"/>
+<text xml:space="preserve" text-anchor="middle" x="416.88" y="-298.58" font-family="DejaVu Sans" font-size="16.00" fill="#eef4ff">5</text>
+</g>
+<g id="diagramA-edge5" class="edge">
+<path fill="none" stroke="#6f87aa" stroke-width="1.25" d="M303.28,-384.67C326.4,-368.38 367.37,-339.53 393.27,-321.29"/>
+<polygon fill="#6f87aa" stroke="#6f87aa" stroke-width="1.25" points="394.28,-323.36 398.28,-317.76 391.66,-319.64 394.28,-323.36"/>
+<text xml:space="preserve" text-anchor="middle" x="363.35" y="-347.16" font-family="DejaVu Sans" font-size="12.50" fill="#9db0cf">R</text>
+</g>
+<g id="diagramA-edge6" class="edge">
+<path fill="none" stroke="#6f87aa" stroke-width="1.25" d="M88.05,-123.11C102.01,-125.53 115.76,-122.87 115.76,-115.14 115.76,-108.92 106.86,-105.98 96.11,-106.33"/>
+<polygon fill="#6f87aa" stroke="#6f87aa" stroke-width="1.25" points="96.16,-104.04 89.93,-106.97 96.63,-108.56 96.16,-104.04"/>
+<text xml:space="preserve" text-anchor="middle" x="118.76" y="-111.51" font-family="DejaVu Sans" font-size="12.50" fill="#9db0cf">*</text>
+</g>
+<g id="diagramA-edge7" class="edge">
+<path fill="none" stroke="#6f87aa" stroke-width="1.25" d="M83.35,-99.72C100.06,-84.15 126.8,-59.23 145.51,-41.8"/>
+<polygon fill="#6f87aa" stroke="#6f87aa" stroke-width="1.25" points="146.93,-43.58 150.14,-37.48 143.83,-40.25 146.93,-43.58"/>
+<text xml:space="preserve" text-anchor="middle" x="127.81" y="-64.38" font-family="DejaVu Sans" font-size="12.50" fill="#9db0cf">id</text>
+</g>
+<g id="diagramA-node7" class="node">
+<ellipse fill="#2a2214" stroke="#f6c76a" stroke-width="2.8" cx="20.88" cy="-20.88" rx="20.88" ry="20.88"/>
+<text xml:space="preserve" text-anchor="middle" x="20.88" y="-15.8" font-family="DejaVu Sans" font-size="16.00" fill="#eef4ff">6</text>
+</g>
+<g id="diagramA-edge8" class="edge">
+<path fill="none" stroke="#6f87aa" stroke-width="1.25" d="M58.37,-95.47C51.41,-81.8 41.87,-63.08 34.16,-47.95"/>
+<polygon fill="#6f87aa" stroke="#6f87aa" stroke-width="1.25" points="36.37,-47.28 31.4,-42.52 32.32,-49.35 36.37,-47.28"/>
+<text xml:space="preserve" text-anchor="middle" x="50.57" y="-64.38" font-family="DejaVu Sans" font-size="12.50" fill="#9db0cf">L</text>
+</g>
+<g id="diagramA-node8" class="node">
+<ellipse fill="#11213b" stroke="#3a5580" stroke-width="1.8" cx="97.88" cy="-20.88" rx="20.88" ry="20.88"/>
+<text xml:space="preserve" text-anchor="middle" x="97.88" y="-15.8" font-family="DejaVu Sans" font-size="16.00" fill="#eef4ff">7</text>
+</g>
+<g id="diagramA-edge9" class="edge">
+<path fill="none" stroke="#6f87aa" stroke-width="1.25" d="M74.39,-94.12C78.66,-80.97 84.31,-63.61 89,-49.2"/>
+<polygon fill="#6f87aa" stroke="#6f87aa" stroke-width="1.25" points="91.05,-50.23 90.9,-43.34 86.73,-48.82 91.05,-50.23"/>
+<text xml:space="preserve" text-anchor="middle" x="88.8" y="-64.38" font-family="DejaVu Sans" font-size="12.50" fill="#9db0cf">R</text>
+</g>
+<g id="diagramA-node9" class="node">
+<ellipse fill="#11213b" stroke="#3a5580" stroke-width="1.8" cx="166.88" cy="-209.4" rx="20.88" ry="20.88"/>
+<text xml:space="preserve" text-anchor="middle" x="166.88" y="-204.32" font-family="DejaVu Sans" font-size="16.00" fill="#eef4ff">8</text>
+</g>
+<g id="diagramA-edge10" class="edge">
+<path fill="none" stroke="#6f87aa" stroke-width="1.25" d="M189.59,-282.64C185.46,-269.49 180,-252.13 175.47,-237.72"/>
+<polygon fill="#6f87aa" stroke="#6f87aa" stroke-width="1.25" points="177.75,-237.39 173.63,-231.87 173.41,-238.75 177.75,-237.39"/>
+<text xml:space="preserve" text-anchor="middle" x="186.87" y="-252.9" font-family="DejaVu Sans" font-size="12.50" fill="#9db0cf">=</text>
+</g>
+<g id="diagramA-edge11" class="edge">
+<path fill="none" stroke="#6f87aa" stroke-width="1.25" d="M151.84,-194.39C135.22,-178.9 108.31,-153.82 89.45,-136.24"/>
+<polygon fill="#6f87aa" stroke="#6f87aa" stroke-width="1.25" points="91.07,-134.65 84.77,-131.88 87.97,-137.97 91.07,-134.65"/>
+<text xml:space="preserve" text-anchor="middle" x="126.31" y="-158.64" font-family="DejaVu Sans" font-size="12.50" fill="#9db0cf">*</text>
+</g>
+<g id="diagramA-edge12" class="edge">
+<path fill="none" stroke="#6f87aa" stroke-width="1.25" d="M166.88,-187.73C166.88,-154.39 166.88,-88.69 166.88,-50.75"/>
+<polygon fill="#6f87aa" stroke="#6f87aa" stroke-width="1.25" points="169.16,-51.04 166.88,-44.54 164.61,-51.04 169.16,-51.04"/>
+<text xml:space="preserve" text-anchor="middle" x="171.38" y="-111.51" font-family="DejaVu Sans" font-size="12.50" fill="#9db0cf">id</text>
+</g>
+<g id="diagramA-edge13" class="edge">
+<path fill="none" stroke="#6f87aa" stroke-width="1.25" d="M145.89,-204.34C114.02,-196.96 54.27,-178.01 27.13,-136.02 10.75,-110.67 11.62,-75.16 15.03,-50.51"/>
+<polygon fill="#6f87aa" stroke="#6f87aa" stroke-width="1.25" points="17.27,-50.92 16.03,-44.15 12.78,-50.22 17.27,-50.92"/>
+<text xml:space="preserve" text-anchor="middle" x="30.5" y="-111.51" font-family="DejaVu Sans" font-size="12.50" fill="#9db0cf">L</text>
+</g>
+<g id="diagramA-node10" class="node">
+<ellipse fill="#11213b" stroke="#3a5580" stroke-width="1.8" cx="223.88" cy="-115.14" rx="20.88" ry="20.88"/>
+<text xml:space="preserve" text-anchor="middle" x="223.88" y="-110.06" font-family="DejaVu Sans" font-size="16.00" fill="#eef4ff">9</text>
+</g>
+<g id="diagramA-edge14" class="edge">
+<path fill="none" stroke="#6f87aa" stroke-width="1.25" d="M177.87,-190.61C186.62,-176.44 198.97,-156.45 208.67,-140.75"/>
+<polygon fill="#6f87aa" stroke="#6f87aa" stroke-width="1.25" points="210.45,-142.21 211.93,-135.48 206.58,-139.82 210.45,-142.21"/>
+<text xml:space="preserve" text-anchor="middle" x="202.92" y="-158.64" font-family="DejaVu Sans" font-size="12.50" fill="#9db0cf">R</text>
+</g>
+</g>
+</svg></div>
+            <div class="automaton-foot"><span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-right"></use></svg>transition labels are grammar symbols</span><span><span class="dot-key"></span>state number</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ 04 · PROPAGATION ALGORITHM -->
+      <section class="slide accent-rose has-band" id="slide-4"
+               data-title="Lookahead propagation · the algorithm" data-summary="Seed, probe with the dummy #, then copy along propagation edges to a fixed point." data-duration="75">
+        <header class="slide-head">
+          <div>
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-route"></use></svg>The algorithm</p>
+            <h2>Seed, probe with <span class="hash-mark">#</span>, then iterate</h2>
+          </div>
+          <p class="head-note">Propagation runs on the LR(0) automaton. There is no canonical state construction and no merge step.</p>
+        </header>
+
+        <div class="prop-algo">
+          <ol class="algo-steps">
+            <li class="algo-step panel">
+              <span class="step-index">01</span>
+              <div><h3>Seed and close</h3><p>Give the state-0 kernel <span class="item-inline">[S' → • S]</span> the lookahead <span class="la-chip dollar">$</span>. Close every kernel item with the dummy lookahead <span class="hash-mark">#</span>.</p></div>
+            </li>
+            <li class="algo-step panel" data-reveal="1">
+              <span class="step-index">02</span>
+              <div><h3>Classify the edges</h3><p>When a closure item <span class="item-inline">[B → γ • X δ, c]</span> advances to <span class="item-inline">[B → γ X • δ]</span>, a real lookahead <span class="math">c ≠ #</span> is <strong>spontaneous</strong>; <span class="hash-mark">#</span> means the edge <strong>propagates</strong> the source set.</p></div>
+            </li>
+            <li class="algo-step panel" data-reveal="2">
+              <span class="step-index">03</span>
+              <div><h3>Copy to a fixed point</h3><p>Add each source set to its targets along every propagation edge until nothing changes. Then use the closed items to emit reduce actions. <span class="hash-mark">#</span> never reaches a final set.</p></div>
+            </li>
+          </ol>
+
+          <div class="algo-visual panel" data-reveal="1">
+            <div class="algo-visual-head"><span>One closure, two kinds of edge</span><span class="tiny">grammar (a) preview</span></div>
+            <div class="lane lane-spont">
+              <div class="lane-label"><span class="lane-badge">c = =</span>real lookahead</div>
+              <div class="lane-flow"><span class="item">[L → • * R, =]</span><span class="flow-symbol">*</span><span class="item">[L → * • R]</span><span class="flow-result">spontaneous =</span></div>
+            </div>
+            <div class="lane lane-prop">
+              <div class="lane-label"><span class="lane-badge">c = #</span>dummy marker</div>
+              <div class="lane-flow"><span class="item">[L → • * R, #]</span><span class="flow-symbol">*</span><span class="item">[L → * • R]</span><span class="flow-result">propagation edge</span></div>
+            </div>
+            <div class="algo-callout"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-eye"></use></svg><span>Stored per <strong>(LR(0) state, kernel item)</strong>. A whole state does not get one blanket lookahead set.</span></div>
+          </div>
+        </div>
+
+        <div class="algo-foot">
+          <div class="foot-fact"><svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg><span><strong>Seed:</strong> only the state-0 kernel item starts with <span class="la-chip dollar">$</span>.</span></div>
+          <div class="foot-fact" data-reveal="2"><svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg><span><strong>Oracle, not method:</strong> the result equals merging CLR states with the same LR(0) core — but the tool never constructs those states for LALR.</span></div>
+        </div>
+
+        <div class="algo-loop panel" data-reveal="2">
+          <div class="algo-loop-head"><span>The fixed-point loop</span><span class="tiny">copy sets, never build canonical states</span></div>
+          <div class="algo-loop-body">
+            <pre class="loop-code">repeat until no final set changes:
+  for each propagation edge K → K′:
+    final[K′] ← final[K′] ∪ final[K]</pre>
+            <div class="loop-meta">
+              <div><span class="loop-pill">seed</span><code>final[[S′ → • S]] ← {$}</code></div>
+              <div><span class="loop-pill">finish</span>Close kernel items with their final lookahead sets; completed items supply the reduce actions.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-band"><span class="band-icon"><svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg></span><div class="band-copy"><span class="band-kicker">Remember</span><p>The output is a lookahead set per kernel item, not per state. State 4's <span class="item-inline">[R → L •]</span> ends with only <span class="la-chip dollar">$</span>; state 6's gets <span class="la-chip">=</span> too — and no canonical state was built.</p></div></div>
+      </section>
+
+      <!-- ============================================================ 05 · INTERACTIVE PROPAGATION -->
+      <section class="slide accent-amber" id="slide-5"
+               data-title="Worked example · propagation" data-summary="A step-through closure for grammar (a): from [S' → • S, #] to state 1's {=, $}." data-duration="120">
+        <header class="slide-head is-compact">
+          <div>
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>Worked example · grammar (a)</p>
+            <h2>From seed to <span class="la-word">{=, $}</span></h2>
+          </div>
+          <p class="head-note">Step through the verified closure. This is precomputed data, not a second parser.</p>
+        </header>
+
+        <div class="demo prop-demo panel" id="propDemo" data-interactive>
+          <div class="demo-top">
+            <div class="demo-id"><span class="demo-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-mouse-pointer-2"></use></svg>interactive</span><span class="demo-title">Closure of <span class="item-inline">[S' → • S, #]</span></span></div>
+            <div class="demo-status" id="propStepLabel" aria-live="polite">Step 0 / 6</div>
+          </div>
+
+          <div class="prop-stage">
+            <div class="closure-panel">
+              <div class="lane-label">closure of one kernel item</div>
+              <div class="prop-item is-on" data-prop-group="0"><span class="item">[S' → • S, #]</span><span class="tag tag-seed">seed $</span></div>
+              <div class="prop-group" data-prop-group="1">
+                <div class="lane-sub">S-productions enter with <span class="hash-mark">#</span></div>
+                <div class="prop-item"><span class="item">[S → • L = R, #]</span></div>
+                <div class="prop-item"><span class="item">[S → • R, #]</span></div>
+              </div>
+              <div class="prop-group prop-group-spont" data-prop-group="2">
+                <div class="lane-sub">suffix <span class="tm">= R</span> gives <strong>spontaneous</strong> <span class="la-chip">=</span></div>
+                <div class="prop-item"><span class="item">[L → • * R, <span class="eq-mark">=</span>]</span></div>
+                <div class="prop-item"><span class="item">[L → • id, <span class="eq-mark">=</span>]</span></div>
+              </div>
+              <div class="prop-group prop-group-prop" data-prop-group="3">
+                <div class="lane-sub">chain through <span class="tm">R → • L</span> carries <span class="hash-mark">#</span></div>
+                <div class="prop-item"><span class="item">[R → • L, #]</span></div>
+                <div class="prop-item"><span class="item">[L → • * R, #]</span></div>
+                <div class="prop-item"><span class="item">[L → • id, #]</span></div>
+              </div>
+            </div>
+
+            <div class="edge-lane" data-prop-group="4">
+              <div class="edge-box"><span class="edge-label">on</span><span class="edge-symbol">*</span><span class="edge-arrow">→</span></div>
+              <div class="edge-claim edge-claim-spont"><span class="tag tag-spont">spontaneous</span><span class="la-chip">=</span></div>
+              <div class="edge-claim edge-claim-prop"><span class="tag tag-prop">propagates</span><span class="la-chip hash">#</span></div>
+            </div>
+
+            <div class="kernel-panel">
+              <div class="lane-label">state 1 kernel</div>
+              <div class="kernel-card" data-prop-group="4">
+                <div class="kernel-item"><span class="item">[L → * • R]</span></div>
+                <div class="kernel-la"><span class="la-mini-label">lookahead</span><span class="la-chip" data-prop-group="4">=</span><span class="la-chip dollar" data-prop-group="5">$</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="landing" data-prop-group="5">
+            <span class="landing-title">where it lands</span>
+            <div class="landing-table">
+              <div class="landing-row" data-prop-group="5">
+                <span class="state-dot">1</span><span class="item">[L → * • R]</span><span class="la-set"><span class="la-chip">=</span><span class="la-chip dollar">$</span></span>
+              </div>
+              <div class="landing-row" data-prop-group="6">
+                <span class="state-dot">4</span><span class="item">[R → L •]</span><span class="la-set"><span class="la-chip dollar">$</span></span><span class="landing-more">also <span class="item">[S → L • = R]</span> → <span class="la-chip dollar">$</span></span>
+              </div>
+              <div class="landing-row" data-prop-group="6">
+                <span class="state-dot amber">6</span><span class="item">[R → L •]</span><span class="la-set"><span class="la-chip">=</span><span class="la-chip dollar">$</span></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="demo-caption" id="propCaption" aria-live="polite">State 0's kernel item [S' → • S] starts with $; every other kernel lookahead set starts empty.</div>
+
+          <div class="demo-controls">
+            <button class="demo-btn" type="button" id="propPrev"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-step-back"></use></svg>Back</button>
+            <div class="step-dots" id="propDots" aria-label="Propagation steps"></div>
+            <button class="demo-btn primary" type="button" id="propNext">Next<svg class="icon icon-sm" aria-hidden="true"><use href="#i-step-forward"></use></svg></button>
+            <button class="demo-btn ghost" type="button" id="propReset"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg>Reset</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ 06 · SLR VS LALR -->
+      <section class="slide accent-cyan has-band" id="slide-6"
+               data-title="The payoff · one cell, two answers" data-summary="SLR reduces [R → L •] on FOLLOW(R) in state 4; LALR only on $ there." data-duration="60">
+        <header class="slide-head">
+          <div>
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg>The payoff</p>
+            <h2>One <span class="la-word">=</span> cell, two answers</h2>
+          </div>
+          <p class="head-note">State 4 contains the same reduction in both tables. Only LALR knows that <span class="la-chip">=</span> cannot follow this <span class="nt">R</span>.</p>
+        </header>
+
+        <div class="payoff-layout">
+          <div class="payoff-left">
+            <article class="reduction-card panel">
+              <div class="reduction-head"><span class="badge-bad">SLR(1)</span><span class="reduction-title">Every <span class="item-inline">[R → L •]</span> reduces on <span class="math">FOLLOW(R)</span></span></div>
+              <div class="reduction-set"><span class="la-chip">=</span><span class="la-chip dollar">$</span><span class="reduction-note">in state 4 and state 6</span></div>
+              <p>In state 4, <span class="item-inline">[S → L • = R]</span> also shifts on <span class="la-chip">=</span> into state 8. Two actions, one cell.</p>
+              <div class="cell-sample is-conflict"><span class="cell-label">ACTION[4, =]</span><span>s8, r5</span><span class="tag tag-conflict">shift/reduce</span></div>
+            </article>
+
+            <article class="reduction-card panel is-accent" data-reveal="1">
+              <div class="reduction-head"><span class="badge-good">LALR(1)</span><span class="reduction-title">The same item reduces on its propagated set</span></div>
+              <div class="reduction-set"><span class="reduction-state">state 4</span><span class="la-chip dollar">$</span><span class="reduction-sep">·</span><span class="reduction-state">state 6</span><span class="la-chip">=</span><span class="la-chip dollar">$</span></div>
+              <p>State 4's <span class="item-inline">[R → L •]</span> has only <span class="la-chip dollar">$</span>. With <span class="la-chip">=</span>, LALR shifts to state 8 without a conflict — and keeps the LR(0) state count.</p>
+              <div class="cell-sample is-ok"><span class="cell-label">ACTION[4, =]</span><span>s8</span><span class="tag tag-ok">single action</span></div>
+            </article>
+          </div>
+
+          <div class="answer-panel panel" data-reveal="2">
+            <div class="answer-head"><span>Compare the cells</span><span class="tiny">grammar (a) · reference tables</span></div>
+            <table class="answer-table">
+              <thead>
+                <tr><th>configuration</th><th>SLR(1)</th><th>LALR(1)</th><th>CLR(1)</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="math">ACTION[4, =]</span></td>
+                  <td class="cell-bad">s8, r5<span class="cell-flag">conflict</span></td>
+                  <td class="cell-ok">s8</td>
+                  <td class="cell-ok">s8</td>
+                </tr>
+                <tr>
+                  <td><span class="math">ACTION[4, $]</span></td>
+                  <td>r5</td><td>r5</td><td>r5</td>
+                </tr>
+                <tr>
+                  <td><span class="math">ACTION[6, =]</span></td>
+                  <td>r5</td><td>r5</td><td>r5</td>
+                </tr>
+                <tr>
+                  <td><span class="math">ACTION[6, $]</span></td>
+                  <td>r5</td><td>r5</td><td>r5</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="answer-foot">
+              <div><span class="stat-mini"><strong>10</strong> LALR states</span><span class="stat-mini"><strong>0</strong> LALR conflicts</span></div>
+              <p>CLR agrees here — but with <strong>14</strong> states instead of 10. LALR gets the same answer at LR(0) size.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="follow-panel panel" data-reveal="2">
+          <div class="follow-head"><span>Why SLR sees <span class="la-chip">=</span> in <span class="math">FOLLOW(R)</span></span><span class="tiny">the lookahead comes from outside the state</span></div>
+          <div class="follow-grid">
+            <div class="follow-line"><span class="follow-tag">S → L = R</span><span>puts <span class="la-chip">=</span> into <span class="math">FOLLOW(L)</span></span></div>
+            <div class="follow-line"><span class="follow-tag">R → L</span><span>pushes <span class="math">FOLLOW(L)</span> into <span class="math">FOLLOW(R)</span></span></div>
+            <div class="follow-line"><span class="follow-tag">S → R</span><span>puts <span class="la-chip dollar">$</span> into <span class="math">FOLLOW(R)</span></span></div>
+            <div class="follow-verdict"><span class="la-chip">=</span><span class="la-chip dollar">$</span><span>globally true, too coarse for state 4</span></div>
+          </div>
+        </div>
+
+        <div class="slide-band"><span class="band-icon"><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg></span><div class="band-copy"><span class="band-kicker">Key idea</span><p>LALR does not ignore <span class="math">FOLLOW</span>; it applies the lookahead at the level of the item. The same reduction may be legal in one state and too eager in another.</p></div></div>
+      </section>
+
+      <!-- ============================================================ 07 · GRAMMAR B CONTEXTS -->
+      <section class="slide accent-rose has-band" id="slide-7"
+               data-title="Grammar (b) · same core, different contexts" data-summary="After a and after b, the c-reductions see different lookaheads; canonical LR(1) splits them." data-duration="60">
+        <header class="slide-head">
+          <div>
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-git-branch"></use></svg>Grammar (b) · LR(1) but not LALR(1)</p>
+            <h2>Same core, different contexts</h2>
+          </div>
+          <p class="head-note">The two c-reductions are safe in different places. Merging their contexts makes them collide.</p>
+        </header>
+
+        <div class="b-layout">
+          <div class="b-top">
+            <div class="b-grammar panel">
+              <div class="prod-head"><span>grammar (b)</span><span class="tiny">b.bnf</span></div>
+              <div class="prod-list is-tight">
+                <div class="prod"><span class="prod-num">(0)</span><span class="prod-rhs"><span class="nt">S'</span> <span class="arrow">→</span> <span class="nt">S</span></span></div>
+                <div class="prod"><span class="prod-num">(1)</span><span class="prod-rhs"><span class="nt">S</span> <span class="arrow">→</span> <span class="tm">a</span> <span class="nt">A</span> <span class="tm">d</span></span></div>
+                <div class="prod"><span class="prod-num">(2)</span><span class="prod-rhs"><span class="nt">S</span> <span class="arrow">→</span> <span class="tm">b</span> <span class="nt">B</span> <span class="tm">d</span></span></div>
+                <div class="prod"><span class="prod-num">(3)</span><span class="prod-rhs"><span class="nt">S</span> <span class="arrow">→</span> <span class="tm">a</span> <span class="nt">B</span> <span class="tm">e</span></span></div>
+                <div class="prod"><span class="prod-num">(4)</span><span class="prod-rhs"><span class="nt">S</span> <span class="arrow">→</span> <span class="tm">b</span> <span class="nt">A</span> <span class="tm">e</span></span></div>
+                <div class="prod"><span class="prod-num">(5)</span><span class="prod-rhs"><span class="nt">A</span> <span class="arrow">→</span> <span class="tm">c</span></span></div>
+                <div class="prod"><span class="prod-num">(6)</span><span class="prod-rhs"><span class="nt">B</span> <span class="arrow">→</span> <span class="tm">c</span></span></div>
+              </div>
+            </div>
+
+            <div class="b-graphs">
+              <div class="mini-graph panel">
+                <div class="mini-graph-head"><span>LR(0)</span><span class="tiny">13 states</span></div>
+                <div class="mini-graph-svg" data-diagram="b-lr0"><svg class="mini-graph-graph" xmlns="http://www.w3.org/2000/svg" viewBox="0.00 0.00 207.00 106.00" role="img" aria-label="LR(0) states 0, 1, 2 and 4 for grammar (b): both c transitions enter state 4.">
+<g id="diagramBLR0-graph0" class="graph" transform="scale(1 1) rotate(0) translate(7.2 99.2)">
+<g id="diagramBLR0-node1" class="node">
+<ellipse fill="#11213b" stroke="#3a5580" stroke-width="1.8" cx="18" cy="-46" rx="18" ry="18"/>
+<text xml:space="preserve" text-anchor="middle" x="18" y="-41.12" font-family="DejaVu Sans" font-size="15.00" fill="#eef4ff">0</text>
+</g>
+<g id="diagramBLR0-node2" class="node">
+<ellipse fill="#11213b" stroke="#3a5580" stroke-width="1.8" cx="96.75" cy="-74" rx="18" ry="18"/>
+<text xml:space="preserve" text-anchor="middle" x="96.75" y="-69.12" font-family="DejaVu Sans" font-size="15.00" fill="#eef4ff">1</text>
+</g>
+<g id="diagramBLR0-edge1" class="edge">
+<path fill="none" stroke="#7d93b2" stroke-width="1.25" d="M35.65,-52.08C46.21,-55.93 60.05,-60.97 71.78,-65.25"/>
+<polygon fill="#7d93b2" stroke="#7d93b2" stroke-width="1.25" points="70.78,-67.2 77.35,-67.29 72.27,-63.12 70.78,-67.2"/>
+<text xml:space="preserve" text-anchor="middle" x="57.38" y="-64.44" font-family="DejaVu Sans" font-size="12.00" fill="#9db0cf">a</text>
+</g>
+<g id="diagramBLR0-node3" class="node">
+<ellipse fill="#11213b" stroke="#3a5580" stroke-width="1.8" cx="96.75" cy="-18" rx="18" ry="18"/>
+<text xml:space="preserve" text-anchor="middle" x="96.75" y="-13.12" font-family="DejaVu Sans" font-size="15.00" fill="#eef4ff">2</text>
+</g>
+<g id="diagramBLR0-edge2" class="edge">
+<path fill="none" stroke="#7d93b2" stroke-width="1.25" d="M35.65,-39.92C46.21,-36.07 60.05,-31.03 71.78,-26.75"/>
+<polygon fill="#7d93b2" stroke="#7d93b2" stroke-width="1.25" points="72.27,-28.88 77.35,-24.71 70.78,-24.8 72.27,-28.88"/>
+<text xml:space="preserve" text-anchor="middle" x="57.38" y="-36.44" font-family="DejaVu Sans" font-size="12.00" fill="#9db0cf">b</text>
+</g>
+<g id="diagramBLR0-node4" class="node">
+<ellipse fill="#2a2214" stroke="#f6c76a" stroke-width="2.8" cx="174.75" cy="-46" rx="18" ry="18"/>
+<text xml:space="preserve" text-anchor="middle" x="174.75" y="-41.12" font-family="DejaVu Sans" font-size="15.00" fill="#eef4ff">4</text>
+</g>
+<g id="diagramBLR0-edge3" class="edge">
+<path fill="none" stroke="#7d93b2" stroke-width="1.25" d="M114.24,-67.92C124.39,-64.19 137.58,-59.33 148.97,-55.13"/>
+<polygon fill="#7d93b2" stroke="#7d93b2" stroke-width="1.25" points="149.66,-57.19 154.72,-53.01 148.16,-53.12 149.66,-57.19"/>
+<text xml:space="preserve" text-anchor="middle" x="135.75" y="-64.44" font-family="DejaVu Sans" font-size="12.00" fill="#9db0cf">c</text>
+</g>
+<g id="diagramBLR0-edge4" class="edge">
+<path fill="none" stroke="#7d93b2" stroke-width="1.25" d="M114.24,-24.08C124.39,-27.81 137.58,-32.67 148.97,-36.87"/>
+<polygon fill="#7d93b2" stroke="#7d93b2" stroke-width="1.25" points="148.16,-38.88 154.72,-38.99 149.66,-34.81 148.16,-38.88"/>
+<text xml:space="preserve" text-anchor="middle" x="135.75" y="-36.44" font-family="DejaVu Sans" font-size="12.00" fill="#9db0cf">c</text>
+</g>
+</g>
+</svg></div>
+                <div class="mini-graph-foot">Both <span class="tm">c</span> transitions land in state <span class="state-dot amber">4</span>.</div>
+              </div>
+              <div class="mini-graph panel">
+                <div class="mini-graph-head"><span>CLR(1)</span><span class="tiny">14 states</span></div>
+                <div class="mini-graph-svg" data-diagram="b-clr"><svg class="mini-graph-graph" xmlns="http://www.w3.org/2000/svg" viewBox="0.00 0.00 207.00 106.00" role="img" aria-label="Canonical LR(1) states 0, 1, 2, 4 and 7 for grammar (b): the c transitions split into states 4 and 7.">
+<g id="diagramBCLR-graph0" class="graph" transform="scale(1 1) rotate(0) translate(7.2 99.2)">
+<g id="diagramBCLR-node1" class="node">
+<ellipse fill="#11213b" stroke="#3a5580" stroke-width="1.8" cx="18" cy="-46" rx="18" ry="18"/>
+<text xml:space="preserve" text-anchor="middle" x="18" y="-41.12" font-family="DejaVu Sans" font-size="15.00" fill="#eef4ff">0</text>
+</g>
+<g id="diagramBCLR-node2" class="node">
+<ellipse fill="#11213b" stroke="#3a5580" stroke-width="1.8" cx="96.75" cy="-74" rx="18" ry="18"/>
+<text xml:space="preserve" text-anchor="middle" x="96.75" y="-69.12" font-family="DejaVu Sans" font-size="15.00" fill="#eef4ff">1</text>
+</g>
+<g id="diagramBCLR-edge1" class="edge">
+<path fill="none" stroke="#7d93b2" stroke-width="1.25" d="M35.65,-52.08C46.21,-55.93 60.05,-60.97 71.78,-65.25"/>
+<polygon fill="#7d93b2" stroke="#7d93b2" stroke-width="1.25" points="70.78,-67.2 77.35,-67.29 72.27,-63.12 70.78,-67.2"/>
+<text xml:space="preserve" text-anchor="middle" x="57.38" y="-64.44" font-family="DejaVu Sans" font-size="12.00" fill="#9db0cf">a</text>
+</g>
+<g id="diagramBCLR-node3" class="node">
+<ellipse fill="#11213b" stroke="#3a5580" stroke-width="1.8" cx="96.75" cy="-18" rx="18" ry="18"/>
+<text xml:space="preserve" text-anchor="middle" x="96.75" y="-13.12" font-family="DejaVu Sans" font-size="15.00" fill="#eef4ff">2</text>
+</g>
+<g id="diagramBCLR-edge2" class="edge">
+<path fill="none" stroke="#7d93b2" stroke-width="1.25" d="M35.65,-39.92C46.21,-36.07 60.05,-31.03 71.78,-26.75"/>
+<polygon fill="#7d93b2" stroke="#7d93b2" stroke-width="1.25" points="72.27,-28.88 77.35,-24.71 70.78,-24.8 72.27,-28.88"/>
+<text xml:space="preserve" text-anchor="middle" x="57.38" y="-36.44" font-family="DejaVu Sans" font-size="12.00" fill="#9db0cf">b</text>
+</g>
+<g id="diagramBCLR-node4" class="node">
+<ellipse fill="#3a1c26" stroke="#ff8fa3" stroke-width="2.8" cx="174.75" cy="-74" rx="18" ry="18"/>
+<text xml:space="preserve" text-anchor="middle" x="174.75" y="-69.12" font-family="DejaVu Sans" font-size="15.00" fill="#eef4ff">4</text>
+</g>
+<g id="diagramBCLR-edge3" class="edge">
+<path fill="none" stroke="#7d93b2" stroke-width="1.25" d="M115.38,-74C124.95,-74 136.98,-74 147.62,-74"/>
+<polygon fill="#7d93b2" stroke="#7d93b2" stroke-width="1.25" points="147.33,-76.17 153.53,-74 147.33,-71.83 147.33,-76.17"/>
+<text xml:space="preserve" text-anchor="middle" x="135.75" y="-77.6" font-family="DejaVu Sans" font-size="12.00" fill="#9db0cf">c</text>
+</g>
+<g id="diagramBCLR-node5" class="node">
+<ellipse fill="#3a1c26" stroke="#ff8fa3" stroke-width="2.8" cx="174.75" cy="-18" rx="18" ry="18"/>
+<text xml:space="preserve" text-anchor="middle" x="174.75" y="-13.12" font-family="DejaVu Sans" font-size="15.00" fill="#eef4ff">7</text>
+</g>
+<g id="diagramBCLR-edge4" class="edge">
+<path fill="none" stroke="#7d93b2" stroke-width="1.25" d="M115.38,-18C124.95,-18 136.98,-18 147.62,-18"/>
+<polygon fill="#7d93b2" stroke="#7d93b2" stroke-width="1.25" points="147.33,-20.17 153.53,-18 147.33,-15.83 147.33,-20.17"/>
+<text xml:space="preserve" text-anchor="middle" x="135.75" y="-21.6" font-family="DejaVu Sans" font-size="12.00" fill="#9db0cf">c</text>
+</g>
+</g>
+</svg></div>
+                <div class="mini-graph-foot">Canonical LR(1) splits them into states <span class="state-dot rose">4</span> and <span class="state-dot rose">7</span>.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="context-grid">
+            <article class="context-card panel" data-reveal="0">
+              <div class="context-head"><span class="context-pill">after <span class="tm">a</span></span><span class="tiny">state 1 · on c</span></div>
+              <div class="context-src"><span class="item">[S → a • A d, $]</span> gives <span class="item">[A → • c, <span class="la-chip">d</span>]</span></div>
+              <div class="context-src"><span class="item">[S → a • B e, $]</span> gives <span class="item">[B → • c, <span class="la-chip">e</span>]</span></div>
+              <div class="context-result"><span class="state-dot rose">4</span><span class="item">[A → c •, <span class="la-chip">d</span>]</span><span class="item">[B → c •, <span class="la-chip">e</span>]</span></div>
+            </article>
+
+            <article class="context-card panel" data-reveal="1">
+              <div class="context-head"><span class="context-pill">after <span class="tm">b</span></span><span class="tiny">state 2 · on c</span></div>
+              <div class="context-src"><span class="item">[S → b • B d, $]</span> gives <span class="item">[B → • c, <span class="la-chip">d</span>]</span></div>
+              <div class="context-src"><span class="item">[S → b • A e, $]</span> gives <span class="item">[A → • c, <span class="la-chip">e</span>]</span></div>
+              <div class="context-result"><span class="state-dot rose">7</span><span class="item">[A → c •, <span class="la-chip">e</span>]</span><span class="item">[B → c •, <span class="la-chip">d</span>]</span></div>
+            </article>
+          </div>
+
+          <div class="merge-banner panel" data-reveal="2">
+            <div class="merge-banner-left"><svg class="icon" aria-hidden="true"><use href="#i-git-merge"></use></svg><span>Same LR(0) core: <span class="item-inline">[A → c •]</span> <span class="item-inline">[B → c •]</span></span></div>
+            <div class="merge-banner-right">SLR and LALR both have <strong>2 reduce/reduce cells</strong>; CLR has none.</div>
+          </div>
+        </div>
+
+        <div class="slide-band"><span class="band-icon"><svg class="icon" aria-hidden="true"><use href="#i-git-merge"></use></svg></span><div class="band-copy"><span class="band-kicker">Same core, two contexts</span><p>The two <span class="tm">c</span>-reductions are legal in different places. Canonical LR(1) remembers that distinction; merging the states will not.</p></div></div>
+      </section>
+
+      <!-- ============================================================ 08 · INTERACTIVE MERGE -->
+      <section class="slide accent-rose has-band" id="slide-8"
+               data-title="Interactive · CLR vs LALR merge" data-summary="Toggle canonical states 4 and 7 against their merged LALR state 4." data-duration="120">
+        <header class="slide-head is-compact">
+          <div>
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-git-merge"></use></svg>Interactive · grammar (b)</p>
+            <h2>Merge the same core, inherit both conflicts</h2>
+          </div>
+          <p class="head-note">Canonical LR(1) keeps the contexts apart. LALR merges them into one state and loses the difference.</p>
+        </header>
+
+        <div class="merge-layout">
+          <div class="merge-side">
+            <div class="merge-side-block panel">
+              <span class="side-kicker">The move</span>
+              <p><strong>CLR:</strong> states <span class="state-dot rose">4</span> and <span class="state-dot rose">7</span> have different lookaheads, so each cell has one reduce.</p>
+              <p><strong>LALR:</strong> the same LR(0) core merges them. Lookahead sets become the <em>union</em>, turning two quiet cells into conflicts.</p>
+            </div>
+            <div class="merge-side-stats">
+              <div class="stat"><strong>14 → 13</strong><span>states</span></div>
+              <div class="stat is-bad"><strong>0 → 2</strong><span>reduce/reduce cells</span></div>
+            </div>
+            <div class="merge-side-note"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-ban"></use></svg>Only canonical CLR(1) can parse grammar (b)'s valid strings.</div>
+          </div>
+
+          <div class="demo merge-demo panel" id="mergeDemo" data-interactive>
+            <div class="demo-top">
+              <div class="demo-id"><span class="demo-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-mouse-pointer-2"></use></svg>interactive</span><span class="demo-title">same core, different lookaheads</span></div>
+              <div class="segmented" role="group" aria-label="Construction mode">
+                <button class="seg-btn is-active" type="button" data-merge-mode="clr">CLR(1) <span>14 states</span></button>
+                <button class="seg-btn" type="button" data-merge-mode="lalr">LALR(1) <span>13 states</span></button>
+              </div>
+            </div>
+
+            <div class="merge-stage" id="mergeStage">
+              <div class="merge-coreline"><span class="tiny">LR(0) core</span><span class="item">[A → c •]</span><span class="item">[B → c •]</span></div>
+              <div class="merge-arena" id="mergeArena">
+                <div class="clr-pair">
+                  <article class="state-card clr-card">
+                    <header><span class="card-kicker">CLR(1) state</span><span class="state-badge">4</span></header>
+                    <div class="card-context">from state 1 on <span class="tm">c</span></div>
+                    <div class="card-items">
+                      <div class="state-item"><span class="item">[A → c •, <span class="la-chip">d</span>]</span></div>
+                      <div class="state-item"><span class="item">[B → c •, <span class="la-chip">e</span>]</span></div>
+                    </div>
+                    <div class="card-cells"><span>d → r5</span><span>e → r6</span></div>
+                  </article>
+                  <div class="merge-overlap" aria-hidden="true"><span class="merge-line"></span><svg class="icon" aria-hidden="true"><use href="#i-git-merge"></use></svg><span>merge</span><span class="merge-line"></span></div>
+                  <article class="state-card clr-card">
+                    <header><span class="card-kicker">CLR(1) state</span><span class="state-badge">7</span></header>
+                    <div class="card-context">from state 2 on <span class="tm">c</span></div>
+                    <div class="card-items">
+                      <div class="state-item"><span class="item">[A → c •, <span class="la-chip">e</span>]</span></div>
+                      <div class="state-item"><span class="item">[B → c •, <span class="la-chip">d</span>]</span></div>
+                    </div>
+                    <div class="card-cells"><span>d → r6</span><span>e → r5</span></div>
+                  </article>
+                </div>
+
+                <article class="state-card lalr-card">
+                  <header><span class="card-kicker">LALR(1) state</span><span class="state-badge">4</span><span class="merged-from">merges CLR 4 + 7</span></header>
+                  <div class="card-items">
+                    <div class="state-item"><span class="item">[A → c •]</span><span class="la-set"><span class="la-chip">d</span><span class="la-chip">e</span></span></div>
+                    <div class="state-item"><span class="item">[B → c •]</span><span class="la-set"><span class="la-chip">d</span><span class="la-chip">e</span></span></div>
+                  </div>
+                  <div class="card-cells is-bad"><span>d → r5, r6</span><span>e → r5, r6</span></div>
+                </article>
+              </div>
+            </div>
+
+            <div class="cell-rail">
+              <div class="cell-rail-head"><span>ACTION cells</span><span class="cell-rail-modes" id="mergeVerdict">0 conflict cells · 14 states</span></div>
+              <div class="cell-rail-body" id="mergeCells"></div>
+            </div>
+
+            <div class="demo-caption" id="mergeCaption" aria-live="polite">Canonical LR(1) keeps the contexts apart: the c-transition after a leads to state 4, after b to state 7.</div>
+          </div>
+        </div>
+
+        <div class="slide-band"><span class="band-icon"><svg class="icon" aria-hidden="true"><use href="#i-ban"></use></svg></span><div class="band-copy"><span class="band-kicker">Consequence</span><p>A mode with any conflict is blocked before parsing begins. That is why grammar (b)'s valid inputs are accepted only in canonical CLR(1).</p></div></div>
+      </section>
+
+      <!-- ============================================================ 09 · YACC / BISON -->
+      <section class="slide accent-blue has-band" id="slide-9"
+               data-title="Yacc & Bison · LALR in practice" data-summary="Why parser generators default to LALR(1), and how Bison resolves what our analyzer reports." data-duration="60">
+        <header class="slide-head">
+          <div>
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg>In practice</p>
+            <h2>Where LALR(1) lives</h2>
+          </div>
+          <p class="head-note">Yacc introduced the construction; GNU Bison still defaults to it. The state economy is the reason.</p>
+        </header>
+
+        <div class="bison-layout">
+          <div class="bison-left">
+            <div class="code-window panel">
+              <div class="code-head"><span class="code-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>grammar.y</span><span class="code-lang">Bison / Yacc</span></div>
+              <pre class="code-body"><span class="code-comment">%token ID</span>
+<span class="code-comment">%%</span>
+<span class="code-nt">S</span> : <span class="code-nt">L</span> <span class="code-tm">'='</span> <span class="code-nt">R</span>
+  | <span class="code-nt">R</span>
+  ;
+<span class="code-nt">L</span> : <span class="code-tm">'*'</span> <span class="code-nt">R</span>
+  | <span class="code-tm">ID</span>
+  ;
+<span class="code-nt">R</span> : <span class="code-nt">L</span>
+  ;
+<span class="code-comment">%%</span></pre>
+            </div>
+            <div class="term-call"><span class="prompt">$</span> bison -v grammar.y</div>
+            <p class="bison-code-note">The same grammar (a) the app analyzes. Bison would report no conflicts under its default LALR(1) construction.</p>
+          </div>
+
+          <div class="bison-right">
+            <div class="fact-row panel">
+              <span class="fact-icon"><svg class="icon" aria-hidden="true"><use href="#i-workflow"></use></svg></span>
+              <div><h3>LALR(1) is the default</h3><p>Bison selects tables with <code>%define lr.type lalr</code> unless asked otherwise; <code>ielr</code> and <code>canonical-lr</code> are available when precision is worth more states.</p></div>
+            </div>
+            <div class="fact-row panel">
+              <span class="fact-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+              <div><h3>Compact tables, generated code</h3><p>The same trade-off as this project: keep the LR(0) state count and recover lookahead precision by propagation, instead of duplicating states.</p></div>
+            </div>
+            <div class="fact-row panel is-warn">
+              <span class="fact-icon"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"></use></svg></span>
+              <div><h3>Conflicts are handled differently</h3><p>Bison warns, then resolves a shift/reduce by shifting and a reduce/reduce by the earlier rule unless precedence or <code>%expect</code> changes it. This analyzer never resolves: a conflicted mode is blocked.</p></div>
+            </div>
+            <div class="bison-compare panel">
+              <div class="bison-compare-head"><span></span><span>Bison</span><span>This project</span></div>
+              <div><span>Tables</span><span>LALR(1) default</span><span>SLR, LALR, CLR</span></div>
+              <div><span>On conflict</span><span>warn + resolve</span><span>report + block</span></div>
+              <div><span>Output</span><span>parser source code</span><span>trace, tree, compare</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bison-lesson panel">
+          <span class="lesson-icon"><svg class="icon" aria-hidden="true"><use href="#i-route"></use></svg></span>
+          <div class="lesson-copy">
+            <span class="lesson-kicker">Default, not destiny</span>
+            <p>If a grammar exposes a limitation of LALR(1), Bison can switch to <code>ielr</code> or <code>canonical-lr</code> without changing the grammar source. This project exposes the same choice as three tables side by side.</p>
+          </div>
+          <div class="lesson-pill"><span>grammar (a)</span><strong>10</strong><span>LALR states · 0 conflicts</span></div>
+        </div>
+        <p class="source-note">GNU Bison Manual, §5.8.1 “LR Table Construction”; Aho et al., <em>Compilers</em>, §4.7.</p>
+
+        <div class="slide-band"><span class="band-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg></span><div class="band-copy"><span class="band-kicker">Takeaway</span><p>LALR(1) is the default because it is compact and usually precise. When a grammar needs more, Bison offers IELR(1) and canonical LR(1) without changing the grammar.</p></div></div>
+      </section>
+
+      <!-- ============================================================ 10 · DESIGN -->
+      <section class="slide accent-blue has-band" id="slide-10"
+               data-title="Application design" data-summary="A headless Java core under a Swing/FlatLaf workbench with eight phases." data-duration="75">
+        <header class="slide-head">
+          <div>
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg>Application design</p>
+            <h2>A headless engine under a visual workbench</h2>
+          </div>
+          <p class="head-note">The UI presents and navigates. The core computes every item set, table, trace, and tree.</p>
+        </header>
+
+        <div class="design-layout">
+          <div class="design-left">
+            <div class="arch-stack">
+              <div class="arch-layer arch-ui panel">
+                <div class="layer-top"><span class="layer-label">Swing UI</span><span class="layer-icon"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg></span></div>
+                <p>Analysis tabs, eight vertical phases, LaTeX labels, custom zoomable DFA and parse-tree canvases, replay controls.</p>
+                <div class="layer-tags"><span>FlatLaf 3.8</span><span>JLaTeXMath 1.0.7</span><span>light theme</span></div>
+              </div>
+              <div class="arch-connector"><span></span><em>core results in · interactions out</em><span></span></div>
+              <div class="arch-layer arch-core panel">
+                <div class="layer-top"><span class="layer-label">Headless core</span><span class="layer-icon"><svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg></span></div>
+                <p>Grammar model, recursive-descent reader, validation, FIRST/FOLLOW, LR(0), canonical LR(1), LALR propagation, tables, stack parser, trace, tree, comparison.</p>
+                <div class="layer-tags"><span>no Swing imports</span><span>JUnit-testable</span><span>deterministic ordering</span></div>
+              </div>
+            </div>
+            <div class="design-facts">
+              <span class="chip">Java 21</span><span class="chip">Maven → executable JAR</span><span class="chip">offline at runtime</span><span class="chip">no parser generator / graph library</span>
+            </div>
+          </div>
+
+          <div class="design-right">
+            <div class="phase-grid panel">
+              <div class="phase-grid-head"><span>The eight phases</span><span class="tiny">one analysis per tab</span></div>
+              <div class="phase-grid-items">
+                <div class="phase-item"><span class="phase-no">1</span><span><strong>Grammar</strong><small>RDP + diagnostics</small></span></div>
+                <div class="phase-item"><span class="phase-no">2</span><span><strong>FIRST</strong><small>nullable + FIRST sets</small></span></div>
+                <div class="phase-item"><span class="phase-no">3</span><span><strong>Item Sets</strong><small>LR(0) and CLR(1) DFAs</small></span></div>
+                <div class="phase-item"><span class="phase-no">4</span><span><strong>Lookaheads</strong><small>propagation + finals</small></span></div>
+                <div class="phase-item"><span class="phase-no">5</span><span><strong>Tables</strong><small>SLR / LALR / CLR</small></span></div>
+                <div class="phase-item"><span class="phase-no">6</span><span><strong>Parse</strong><small>replayable trace</small></span></div>
+                <div class="phase-item"><span class="phase-no">7</span><span><strong>Parse Tree</strong><small>after accept</small></span></div>
+                <div class="phase-item"><span class="phase-no">8</span><span><strong>Compare</strong><small>state + conflict counts</small></span></div>
+              </div>
+              <div class="phase-grid-foot"><span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-circle-check"></use></svg> All modes built; conflicts are results, not failures.</span></div>
+            </div>
+            <div class="design-note panel">
+              <svg class="icon" aria-hidden="true"><use href="#i-workflow"></use></svg>
+              <p><strong>One rule boundary:</strong> UI code never reimplements parsing or grammar algorithms. It reads computed objects and renders them; the core can be tested without a display.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="gates">
+          <div class="gate panel">
+            <span class="gate-icon"><svg class="icon" aria-hidden="true"><use href="#i-circle-check"></use></svg></span>
+            <div><span class="gate-label">Automated</span><strong>Headless core</strong><p>reader · sets · LR(0) · CLR(1) · LALR propagation · tables · parser · trace · tree · comparison</p></div>
+          </div>
+          <div class="gate panel">
+            <span class="gate-icon"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg></span>
+            <div><span class="gate-label">Manual</span><strong>Swing GUI</strong><p>tabs and editors · DFA canvases · conflict highlighting · replay controls · parse tree</p></div>
+          </div>
+          <div class="gate panel">
+            <span class="gate-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+            <div><span class="gate-label">Enforced</span><strong>Core boundary</strong><p>core tests run with no display; the UI never reimplements grammar algorithms</p></div>
+          </div>
+        </div>
+
+        <div class="slide-band"><span class="band-icon"><svg class="icon" aria-hidden="true"><use href="#i-workflow"></use></svg></span><div class="band-copy"><span class="band-kicker">One source of truth</span><p>Analyze computes every grammar result; Simulate records the full trace. The UI only renders those objects and handles interaction.</p></div></div>
+      </section>
+
+      <!-- ============================================================ 11 · GUI SCREENSHOTS -->
+      <section class="slide accent-blue" id="slide-11"
+               data-title="GUI walkthrough" data-summary="The Grammar, Lookaheads, Tables, and Parse phases of the application." data-duration="60">
+        <header class="slide-head">
+          <div>
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg>GUI walkthrough</p>
+            <h2>Inside the application</h2>
+          </div>
+          <p class="head-note">One window, top analysis tabs, and a vertical phase strip. These captures are taken from the running application.</p>
+        </header>
+
+        <div class="gallery" data-interactive>
+          <div class="gallery-nav">
+            <div class="gallery-tabs" role="tablist" aria-label="Application phases">
+              <button class="gallery-tab is-active" type="button" role="tab" aria-selected="true" data-gallery="grammar">
+                <span class="gallery-tab-no">1</span><span class="gallery-tab-copy"><strong>Grammar</strong><small>source · diagnostics · augmented grammar</small></span><svg class="icon" aria-hidden="true"><use href="#i-file-code"></use></svg>
+              </button>
+              <button class="gallery-tab" type="button" role="tab" aria-selected="false" data-gallery="lookaheads">
+                <span class="gallery-tab-no">4</span><span class="gallery-tab-copy"><strong>Lookaheads</strong><small>propagation + final sets</small></span><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>
+              </button>
+              <button class="gallery-tab" type="button" role="tab" aria-selected="false" data-gallery="tables">
+                <span class="gallery-tab-no">5</span><span class="gallery-tab-copy"><strong>Tables</strong><small>conflicts stay visible</small></span><svg class="icon" aria-hidden="true"><use href="#i-table-2"></use></svg>
+              </button>
+              <button class="gallery-tab" type="button" role="tab" aria-selected="false" data-gallery="parse">
+                <span class="gallery-tab-no">6</span><span class="gallery-tab-copy"><strong>Parse</strong><small>replay controls + trace</small></span><svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+              </button>
+            </div>
+            <div class="gallery-caption" id="galleryCaption">Type or open BNF, press Analyze, and read the diagnostics beside the numbered augmented grammar.</div>
+            <div class="gallery-note"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-mouse-pointer-2"></use></svg>Click a phase to switch the capture.</div>
+          </div>
+
+          <div class="shot-frame panel">
+            <div class="shot-bar"><span class="shot-dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="shotLabel">lalr-ui-grammar.png</span></div>
+            <div class="shot-viewport">
+              <img class="shot-img is-active" data-shot="grammar" width="1360" height="900" src="assets/screenshots/lalr-ui-grammar.png" alt="Grammar phase of the LALR(1) Parser showing sample (a) in the editor, diagnostics and the numbered augmented grammar.">
+              <img class="shot-img" data-shot="lookaheads" width="1360" height="900" src="assets/screenshots/lalr-ui-lookaheads.png" alt="Lookaheads phase listing propagation edges and final kernel lookahead sets for grammar (a).">
+              <img class="shot-img" data-shot="tables" width="1360" height="900" src="assets/screenshots/lalr-ui-tables.png" alt="Tables phase showing the grammar (b) LALR(1) table with the two reduce/reduce cells in state 4 highlighted.">
+              <img class="shot-img" data-shot="parse" width="1360" height="900" src="assets/screenshots/lalr-ui-parse.png" alt="Parse phase showing the LALR(1) trace for id = id with a reduce step selected and its ACTION/GOTO lookup.">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ 12 · LIVE DEMO + TRACE -->
+      <section class="slide accent-amber has-band" id="slide-12"
+               data-title="Live demo · parser trace" data-summary="A live-demo cue plus the verified LALR(1) trace for id = id with its parse tree." data-duration="135">
+        <header class="slide-head is-compact">
+          <div>
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-circle-play"></use></svg>Live demo &amp; parser trace</p>
+            <h2>Let the parser talk</h2>
+          </div>
+          <p class="head-note">Switch to the real app for the demo; this replay is the verified fallback, built from Appendix A.4.</p>
+        </header>
+
+        <div class="live-strip">
+          <span class="live-orb" aria-hidden="true"><span></span></span>
+          <div class="live-strip-copy"><span class="live-kicker">Live demo cue</span><span>Open the built app → Sample <strong>A — LALR(1) not SLR(1)</strong> → <strong>Analyze</strong> → Parse <code class="inline-code">id = id</code> → <strong>Simulate</strong> → step to <strong>accept</strong> → <strong>View parse tree</strong>.</span></div>
+          <svg class="icon" aria-hidden="true"><use href="#i-circle-play"></use></svg>
+        </div>
+
+        <div class="demo parser-demo panel" id="parserDemo" data-interactive>
+          <div class="parser-top">
+            <div class="demo-id"><span class="demo-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-mouse-pointer-2"></use></svg>interactive</span><span class="demo-title">LALR(1) · grammar (a) · <span class="item-inline">id = id</span></span><span class="mode-pill">precomputed trace</span></div>
+            <div class="parser-controls">
+              <button class="demo-btn ghost" type="button" id="traceReset"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg>Reset</button>
+              <button class="demo-btn" type="button" id="tracePrev"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-step-back"></use></svg>Back</button>
+              <button class="demo-btn primary" type="button" id="tracePlay"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-play"></use></svg><span>Play</span></button>
+              <button class="demo-btn" type="button" id="traceNext">Next<svg class="icon icon-sm" aria-hidden="true"><use href="#i-step-forward"></use></svg></button>
+              <label class="speed-control">Speed
+                <select id="traceSpeed" aria-label="Replay speed">
+                  <option value="1500">0.5×</option>
+                  <option value="900" selected>1×</option>
+                  <option value="500">2×</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="parser-grid">
+            <div class="trace-panel">
+              <div class="subpanel-head"><span>trace table</span><span id="traceCounter">Step 0 / 7</span></div>
+              <table class="trace-table">
+                <thead><tr><th>Step</th><th>Stack</th><th>Input</th><th>Action</th></tr></thead>
+                <tbody id="traceBody"></tbody>
+              </table>
+            </div>
+
+            <div class="parser-side">
+              <div class="config-panel">
+                <div class="subpanel-head"><span>current configuration</span><span class="tiny">step 0</span></div>
+                <div class="config-row"><span class="config-label">Stack</span><div class="chips" id="traceStack"></div></div>
+                <div class="config-row"><span class="config-label">Input</span><div class="chips" id="traceInput"></div></div>
+                <div class="config-action-row">
+                  <div class="action-box" id="traceAction">shift 2</div>
+                  <div class="lookup-box" id="traceLookup"></div>
+                </div>
+              </div>
+
+              <div class="tree-panel" id="treePanel">
+                <div class="subpanel-head"><span>parse tree</span><span class="tree-status" id="treeStatus">appears at accept</span></div>
+                <pre class="tree-text" id="treeText" aria-label="Parse tree for id = id"></pre>
+                <p class="tree-hint">Root: the original start symbol S. Production numbers label internal nodes.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="trace-notes">
+          <article class="trace-note panel"><span class="trace-note-step">Step 2</span><p><strong>No conflict in this cell.</strong> State 4's <span class="item-inline">[R → L •]</span> has only <span class="la-chip dollar">$</span>, so <span class="la-chip">=</span> shifts to state 8.</p></article>
+          <article class="trace-note panel"><span class="trace-note-step">Step 5</span><p><span class="item-inline">[R → L •]</span> in state 6 does carry <span class="la-chip">=</span>, but the current lookahead is <span class="la-chip dollar">$</span> — reduction (5) is correct here.</p></article>
+          <article class="trace-note panel"><span class="trace-note-step">Step 7</span><p>Accept leaves <span class="item-inline">[S' → S •]</span>. The parse tree root is the original start symbol <span class="nt">S</span>, not the synthetic start symbol.</p></article>
+        </div>
+        <div class="slide-band"><span class="band-icon"><svg class="icon" aria-hidden="true"><use href="#i-list-tree"></use></svg></span><div class="band-copy"><span class="band-kicker">Reading the trace</span><p>Row 0 is the initial configuration. The action in each row is applied to reach the next row; at accept, the tree is rooted at <span class="nt">S</span>, not at the synthetic start symbol.</p></div></div>
+      </section>
+
+      <!-- ============================================================ 13 · RESULTS -->
+      <section class="slide accent-green has-band" id="slide-13"
+               data-title="Results · counts and outcomes" data-summary="Reference state/conflict counts and all 26 Appendix B outcomes, filterable by grammar." data-duration="120">
+        <header class="slide-head is-compact">
+          <div>
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-table-2"></use></svg>Test results</p>
+            <h2>Verified counts, complete matrix</h2>
+          </div>
+          <p class="head-note">The reference counts of §11.2 and every Appendix B outcome. <strong>blocked</strong> is not a rejection — it means the mode's table has a conflict.</p>
+        </header>
+
+        <div class="results-grid" data-interactive>
+          <section class="results-left">
+            <div class="sec-head"><h3>State &amp; conflict counts</h3><span class="tiny">SPEC §11.2</span></div>
+            <table class="count-table">
+              <thead>
+                <tr>
+                  <th>grammar</th>
+                  <th><span>LR(0) = SLR = LALR</span></th>
+                  <th>CLR(1)</th>
+                  <th>SLR<br>conflicts</th>
+                  <th>LALR<br>conflicts</th>
+                  <th>CLR<br>conflicts</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><span class="count-name">(a)</span><span class="count-sub">LALR, not SLR</span></td><td>10</td><td>14</td><td class="count-bad">1 S/R</td><td>—</td><td>—</td></tr>
+                <tr><td><span class="count-name">(b)</span><span class="count-sub">LR(1), not LALR</span></td><td>13</td><td>14</td><td class="count-bad">2 R/R</td><td class="count-bad">2 R/R</td><td>—</td></tr>
+                <tr><td><span class="count-name">(c)</span><span class="count-sub">expression</span></td><td>12</td><td>22</td><td>—</td><td>—</td><td>—</td></tr>
+                <tr><td><span class="count-name">(d)</span><span class="count-sub">epsilon</span></td><td>6</td><td>6</td><td>—</td><td>—</td><td>—</td></tr>
+              </tbody>
+            </table>
+            <div class="count-notes">
+              <div class="count-note is-conflict"><span class="state-dot">4</span><div><strong>(a) SLR, state 4, <span class="la-chip">=</span></strong><span>s8, r5 — shift/reduce</span></div></div>
+              <div class="count-note is-conflict"><span class="state-dot">4</span><div><strong>(b) SLR &amp; LALR, state 4, <span class="la-chip">d</span> and <span class="la-chip">e</span></strong><span>r5, r6 — reduce/reduce in both cells</span></div></div>
+            </div>
+            <p class="results-source">No other conflict cells exist in these four grammars; no cell is both types. Source: <em>docs/SPEC.md</em>.</p>
+          </section>
+
+          <section class="results-right">
+            <div class="sec-head"><h3>Appendix B · 26 cases</h3><span class="tiny">expected outcomes by mode</span></div>
+            <div class="outcome-bars" id="outcomeBars" aria-label="Outcome counts across all 26 cases"></div>
+            <div class="case-explorer">
+              <div class="case-explorer-head">
+                <div class="case-tabs" role="tablist" aria-label="Filter test cases by grammar">
+                  <button class="case-tab is-active" type="button" role="tab" aria-selected="true" data-case-grammar="a">a <span>7</span></button>
+                  <button class="case-tab" type="button" role="tab" aria-selected="false" data-case-grammar="b">b <span>6</span></button>
+                  <button class="case-tab" type="button" role="tab" aria-selected="false" data-case-grammar="c">c <span>6</span></button>
+                  <button class="case-tab" type="button" role="tab" aria-selected="false" data-case-grammar="d">d <span>7</span></button>
+                </div>
+                <span class="tiny">click a grammar to inspect its cases</span>
+              </div>
+              <table class="case-table">
+                <thead><tr><th>ID</th><th>Input tokens</th><th>Validity</th><th>SLR(1)</th><th>LALR(1)</th><th>CLR(1)</th></tr></thead>
+                <tbody id="caseBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <div class="matrix-lesson panel">
+          <div class="matrix-lesson-head"><span>What the 26 cases show</span><span class="tiny">reference outcomes, not re-parsed in the browser</span></div>
+          <div class="matrix-lesson-grid">
+            <div><span class="count-name">(a)</span><p>Valid <span class="tm">a1–a4</span> are <strong>blocked</strong> under SLR(1); LALR(1) and CLR(1) accept all four.</p></div>
+            <div><span class="count-name">(b)</span><p>Even valid <span class="tm">b1–b4</span> are blocked under SLR(1) and LALR(1). Only CLR(1) accepts them.</p></div>
+            <div><span class="count-name">(c) (d)</span><p>No conflicts: all three modes agree on every accept and reject outcome.</p></div>
+          </div>
+        </div>
+
+        <div class="slide-band"><span class="band-icon"><svg class="icon" aria-hidden="true"><use href="#i-table-2"></use></svg></span><div class="band-copy"><span class="band-kicker">Blocked is not rejected</span><p>A conflicted mode never runs, whatever the input. For grammar (b), SLR(1) and LALR(1) block the valid cases too; CLR(1) is the only accepting mode.</p></div></div>
+      </section>
+
+      <!-- ============================================================ 14 · LIMITATIONS -->
+      <section class="slide accent-amber has-band" id="slide-14"
+               data-title="Limitations" data-summary="The deliberate scope: small grammar language, no conflict resolution, session-only state, manual GUI checks." data-duration="45">
+        <header class="slide-head">
+          <div>
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"></use></svg>Limitations</p>
+            <h2>Useful, but deliberately scoped</h2>
+          </div>
+          <p class="head-note">These boundaries are design decisions. They shape what the application — and this deck — can show.</p>
+        </header>
+
+        <div class="limits-grid">
+          <article class="limit-card panel">
+            <span class="limit-icon"><svg class="icon" aria-hidden="true"><use href="#i-file-code"></use></svg></span>
+            <h3>Small grammar language</h3>
+            <p>Line-oriented BNF; uppercase ASCII nonterminals; no EBNF grouping, imports, or start-symbol declaration. The first production's LHS is the start symbol.</p>
+                      <p class="limit-impact">Consequence: no EBNF convenience; the first production fixes the start symbol.</p>
+          </article>
+          <article class="limit-card panel">
+            <span class="limit-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg></span>
+            <h3>Literal tokens, no lexer</h3>
+            <p>Input is whitespace-separated tokens matched literally. There are no regex token rules or keywords. The exact spellings <code>$</code> and <code>#</code> are reserved.</p>
+                      <p class="limit-impact">Consequence: lexing stays outside the tool; tests supply tokens literally.</p>
+          </article>
+          <article class="limit-card panel is-warn">
+            <span class="limit-icon"><svg class="icon" aria-hidden="true"><use href="#i-ban"></use></svg></span>
+            <h3>Conflicts are terminal</h3>
+            <p>No precedence or associativity declarations and no automatic conflict resolution. A conflicted mode cannot parse; only shift/reduce and reduce/reduce are modelled.</p>
+                      <p class="limit-impact">Consequence: even valid strings are refused when the selected table has a conflict.</p>
+          </article>
+          <article class="limit-card panel">
+            <span class="limit-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+            <h3>Canonical can blow up</h3>
+            <p>CLR(1) may have far more states than LR(0) — 22 against 12 for grammar (c). There is no minimization or state-sharing optimization, and Compare is counts-only.</p>
+                      <p class="limit-impact">Consequence: canonical modes can become expensive on larger grammars.</p>
+          </article>
+          <article class="limit-card panel">
+            <span class="limit-icon"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg></span>
+            <h3>Session-only state</h3>
+            <p>No persistence, export, combined files, CLI, autosave, or theme toggle. The parse tree appears only after accept; a blocked mode produces no trace or tree.</p>
+                      <p class="limit-impact">Consequence: a refresh starts clean; results are shared outside the app.</p>
+          </article>
+          <article class="limit-card panel">
+            <span class="limit-icon"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg></span>
+            <h3>Verification envelope</h3>
+            <p>Automated tests cover the headless core; the Swing GUI is checked manually. This deck's demos replay precomputed data — they are not a browser-side parser.</p>
+                      <p class="limit-impact">Consequence: the deck's demos replay precomputed data, not a browser-side parser.</p>
+          </article>
+        </div>
+
+        <div class="slide-band"><span class="band-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span><div class="band-copy"><span class="band-kicker">Scope buys certainty</span><p>The narrow grammar language, explicit conflict model, and session-only state keep every result deterministic and testable.</p></div></div>
+      </section>
+
+      <!-- ============================================================ 15 · CLOSING -->
+      <section class="slide accent-cyan" id="slide-15"
+               data-title="Conclusion & questions" data-summary="Three takeaways, the live application, and Q&A." data-duration="30">
+        <header class="slide-head">
+          <div>
+            <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>Conclusion</p>
+            <h2>Three things to take away</h2>
+          </div>
+        </header>
+
+        <div class="closing">
+          <div class="closing-main">
+            <ol class="takeaways">
+              <li class="takeaway panel" data-reveal="0">
+                <span class="takeaway-no">01</span>
+                <div><h3>Position</h3><p>LALR(1) keeps SLR's state economy with LR(1)-style lookahead precision. It is the default in Yacc and Bison for exactly that reason.</p><p class="takeaway-detail">Grammar (a): 10 LR(0) = SLR = LALR states, 14 canonical states. SLR has one shift/reduce cell; LALR has none.</p></div></li>
+              <li class="takeaway panel" data-reveal="1">
+                <span class="takeaway-no">02</span>
+                <div><h3>Mechanism</h3><p>Propagation with the dummy <span class="hash-mark">#</span> gives state 1 <span class="la-word">{=, $}</span> and removes SLR's state-4 conflict. Grammar (b) shows the cost: merging contexts can create reduce/reduce cells.</p><p class="takeaway-detail">Grammar (b): the 14 CLR states merge to 13. Both SLR and LALR get two reduce/reduce cells; only CLR parses every valid input.</p></div></li>
+              <li class="takeaway panel" data-reveal="2">
+                <span class="takeaway-no">03</span>
+                <div><h3>Artifact</h3><p>The project covers the complete pipeline — reader → LR(0) → CLR(1) → LALR propagation → tables → trace → tree → compare — with conflicts reported, not hidden.</p><p class="takeaway-detail">Reference counts and all 26 Appendix B cases are covered; (c) shows 12 LR(0) states against 22 canonical states.</p></div></li>
+            </ol>
+            <div class="run-panel panel">
+              <span class="run-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg></span>
+              <div>
+                <span class="run-kicker">Build &amp; run</span>
+                <p><code>mvn package</code> → launch the executable JAR. <code>mvn test</code> exercises the headless core; the app needs no network at runtime.</p>
+              </div>
+            </div>
+            <div class="slide-band closing-band">
+              <span class="band-icon"><svg class="icon" aria-hidden="true"><use href="#i-circle-play"></use></svg></span>
+              <div class="band-copy"><span class="band-kicker">Live demo</span><p>The app is ready: sample (a) → <strong>Analyze</strong> → parse <code>id = id</code> → <strong>Simulate</strong>. Questions follow the walkthrough.</p></div>
+            </div>
+          </div>
+          <aside class="closing-side">
+            <div class="qa-card panel">
+              <span class="qa-kicker">Group 9 · LALR(1) Parser</span>
+              <h3>Questions?</h3>
+              <p>The live application is ready for the walkthrough.</p>
+              <span class="qa-line"></span>
+              <div class="qa-facts"><span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-terminal"></use></svg>Java 21 · Swing · FlatLaf</span><span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-table-2"></use></svg>SLR · LALR · CLR tables</span><span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-list-tree"></use></svg>trace · parse tree · compare</span></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <div class="progress-rail" aria-hidden="true"><span id="progressFill"></span></div>
+
+  <header class="topbar">
+    <a class="brand" href="#slide-1" data-action="home" aria-label="Back to the title slide">
+      <span class="brand-mark" aria-hidden="true">G9</span>
+      <span class="brand-text">LALR(1) <span>Parser</span></span>
+    </a>
+    <div class="top-actions">
+      <span class="deck-label">Group 9 · Compiler Design</span>
+      <button class="icon-btn" type="button" data-action="overview" title="Deck overview (O)" aria-label="Open deck overview"><svg class="icon" aria-hidden="true"><use href="#i-layout-grid"></use></svg></button>
+      <button class="icon-btn" type="button" data-action="help" title="Keyboard controls (?)" aria-label="Keyboard controls"><svg class="icon" aria-hidden="true"><use href="#i-circle-help"></use></svg></button>
+      <button class="icon-btn" type="button" data-action="fullscreen" title="Fullscreen (F)" aria-label="Toggle fullscreen"><svg class="icon" aria-hidden="true"><use href="#i-maximize"></use></svg></button>
+    </div>
+  </header>
+
+  <footer class="bottombar">
+    <button class="nav-btn" type="button" data-action="prev" aria-label="Previous slide"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg><span>Back</span></button>
+    <div class="slide-meta">
+      <span class="slide-number"><span id="slideNo">01</span><span class="slash">/</span><span id="slideTotal">15</span></span>
+      <span class="slide-title-small" id="slideTitle">Title · Group 9</span>
+    </div>
+    <nav class="progress-dots" id="progressDots" aria-label="Slide progress"></nav>
+    <button class="nav-btn" type="button" data-action="next" aria-label="Next slide"><span>Next</span><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
+  </footer>
+
+  <!-- Overview overlay -->
+  <div class="overlay" id="overviewOverlay" aria-hidden="true">
+    <div class="overlay-backdrop" data-overlay-close></div>
+    <section class="overlay-card overview-card" role="dialog" aria-modal="true" aria-labelledby="overviewTitle">
+      <header class="overlay-head">
+        <div><p class="eyebrow">Navigation</p><h2 id="overviewTitle">Deck overview</h2></div>
+        <button class="icon-btn" type="button" data-overlay-close aria-label="Close overview"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </header>
+      <div class="overview-meta" id="overviewMeta"></div>
+      <div class="overview-grid" id="overviewGrid"></div>
+      <footer class="overlay-foot">Click a card to jump. <kbd>O</kbd> toggles this overview · <kbd>Esc</kbd> closes.</footer>
+    </section>
+  </div>
+
+  <!-- Help overlay -->
+  <div class="overlay" id="helpOverlay" aria-hidden="true">
+    <div class="overlay-backdrop" data-overlay-close></div>
+    <section class="overlay-card help-card" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <header class="overlay-head">
+        <div><p class="eyebrow">Controls</p><h2 id="helpTitle">Presenting this deck</h2></div>
+        <button class="icon-btn" type="button" data-overlay-close aria-label="Close help"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </header>
+      <div class="help-grid">
+        <div class="help-block">
+          <h3>Move</h3>
+          <div class="key-row"><span><kbd>→</kbd> <kbd>Space</kbd> <kbd>PgDn</kbd></span><span>next reveal, then next slide</span></div>
+          <div class="key-row"><span><kbd>←</kbd> <kbd>PgUp</kbd></span><span>previous reveal or slide</span></div>
+          <div class="key-row"><span><kbd>Home</kbd> <kbd>End</kbd></span><span>first / last slide</span></div>
+          <div class="key-row"><span><kbd>F</kbd></span><span>fullscreen</span></div>
+          <div class="key-row"><span><kbd>O</kbd></span><span>deck overview</span></div>
+          <div class="key-row"><span><kbd>?</kbd></span><span>this help</span></div>
+          <div class="key-row"><span><kbd>Esc</kbd></span><span>close overlay / leave fullscreen</span></div>
+        </div>
+        <div class="help-block">
+          <h3>Click &amp; interact</h3>
+          <div class="key-row"><span>Slide background</span><span>advance a reveal or slide</span></div>
+          <div class="key-row"><span><kbd>Back</kbd> <kbd>Next</kbd></span><span>footer navigation buttons</span></div>
+          <div class="key-row"><span>Propagation demo</span><span>Back / Next / Reset, or click a step dot</span></div>
+          <div class="key-row"><span>Merge demo</span><span>toggle CLR(1) and LALR(1)</span></div>
+          <div class="key-row"><span>Parser demo</span><span>Play / Next / Back / Reset, click a trace row, change speed</span></div>
+          <div class="key-row"><span>Results</span><span>click a grammar tab to filter the 26 cases</span></div>
+          <div class="key-row"><span>GUI gallery</span><span>click a phase tab to switch captures</span></div>
+        </div>
+      </div>
+      <div class="help-foot">
+        <span>Icons: Lucide 1.94.0, ISC licence — <code>assets/icons/LICENSE</code> and <code>assets/icons/NOTICE.md</code>.</span>
+        <span>No network requests: everything is local.</span>
+      </div>
+    </section>
+  </div>
+
+  <noscript>
+    <div class="noscript">This deck needs JavaScript for slide navigation and the interactive demos. It runs fully offline from this local folder.</div>
+  </noscript>
+</div>
+
+<svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;overflow:hidden">
+  <symbol id="i-arrow-down" viewBox="0 0 24 24">
+    <path d="M12 5v14" />
+    <path d="m19 12-7 7-7-7" />
+  </symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24">
+    <path d="M5 12h14" />
+    <path d="m12 5 7 7-7 7" />
+  </symbol>
+  <symbol id="i-arrow-up-right" viewBox="0 0 24 24">
+    <path d="M7 7h10v10" />
+    <path d="M7 17 17 7" />
+  </symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10" />
+    <path d="M4.929 4.929 19.07 19.071" />
+  </symbol>
+  <symbol id="i-book-open" viewBox="0 0 24 24">
+    <path d="M12 5v16" />
+    <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" />
+  </symbol>
+  <symbol id="i-braces" viewBox="0 0 24 24">
+    <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1" />
+    <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1" />
+  </symbol>
+  <symbol id="i-check" viewBox="0 0 24 24">
+    <path d="M20 6 9 17l-5-5" />
+  </symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24">
+    <path d="m6 9 6 6 6-6" />
+  </symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24">
+    <path d="m15 18-6-6 6-6" />
+  </symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24">
+    <path d="m9 18 6-6-6-6" />
+  </symbol>
+  <symbol id="i-circle-arrow-left" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10" />
+    <path d="m12 8-4 4 4 4" />
+    <path d="M16 12H8" />
+  </symbol>
+  <symbol id="i-circle-arrow-right" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10" />
+    <path d="m12 16 4-4-4-4" />
+    <path d="M8 12h8" />
+  </symbol>
+  <symbol id="i-circle-check" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10" />
+    <path d="m16 9-5.5 5.5L8 12" />
+  </symbol>
+  <symbol id="i-circle-help" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10" />
+    <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" />
+    <path d="M12 17h.01" />
+  </symbol>
+  <symbol id="i-circle-play" viewBox="0 0 24 24">
+    <path d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z" />
+    <circle cx="12" cy="12" r="10" />
+  </symbol>
+  <symbol id="i-circle-x" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10" />
+    <path d="m15 9-6 6" />
+    <path d="m9 9 6 6" />
+  </symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 6v6l4 2" />
+  </symbol>
+  <symbol id="i-corner-down-right" viewBox="0 0 24 24">
+    <path d="m15 10 5 5-5 5" />
+    <path d="M4 4v7a4 4 0 0 0 4 4h12" />
+  </symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24">
+    <path d="M12 20v2" />
+    <path d="M12 2v2" />
+    <path d="M17 20v2" />
+    <path d="M17 2v2" />
+    <path d="M2 12h2" />
+    <path d="M2 17h2" />
+    <path d="M2 7h2" />
+    <path d="M20 12h2" />
+    <path d="M20 17h2" />
+    <path d="M20 7h2" />
+    <path d="M7 20v2" />
+    <path d="M7 2v2" />
+    <rect x="4" y="4" width="16" height="16" rx="2" />
+    <rect x="8" y="8" width="8" height="8" rx="1" />
+  </symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24">
+    <path d="m15 15 6 6" />
+    <path d="m15 9 6-6" />
+    <path d="M21 16v5h-5" />
+    <path d="M21 8V3h-5" />
+    <path d="M3 16v5h5" />
+    <path d="m3 21 6-6" />
+    <path d="M3 8V3h5" />
+    <path d="M9 9 3 3" />
+  </symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24">
+    <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+    <circle cx="12" cy="12" r="3" />
+  </symbol>
+  <symbol id="i-file-code" viewBox="0 0 24 24">
+    <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+    <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+    <path d="M10 12.5 8 15l2 2.5" />
+    <path d="m14 12.5 2 2.5-2 2.5" />
+  </symbol>
+  <symbol id="i-git-branch" viewBox="0 0 24 24">
+    <path d="M15 6a9 9 0 0 0-9 9V3" />
+    <circle cx="18" cy="6" r="3" />
+    <circle cx="6" cy="18" r="3" />
+  </symbol>
+  <symbol id="i-git-compare-arrows" viewBox="0 0 24 24">
+    <circle cx="5" cy="6" r="3" />
+    <path d="M12 6h5a2 2 0 0 1 2 2v7" />
+    <path d="m15 9-3-3 3-3" />
+    <circle cx="19" cy="18" r="3" />
+    <path d="M12 18H7a2 2 0 0 1-2-2V9" />
+    <path d="m9 15 3 3-3 3" />
+  </symbol>
+  <symbol id="i-git-merge" viewBox="0 0 24 24">
+    <circle cx="18" cy="18" r="3" />
+    <circle cx="6" cy="6" r="3" />
+    <path d="M6 21V9a9 9 0 0 0 9 9" />
+  </symbol>
+  <symbol id="i-graduation-cap" viewBox="0 0 24 24">
+    <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" />
+    <path d="M22 10v6" />
+    <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
+  </symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24">
+    <path d="M10 8h.01" />
+    <path d="M12 12h.01" />
+    <path d="M14 8h.01" />
+    <path d="M16 12h.01" />
+    <path d="M18 8h.01" />
+    <path d="M6 8h.01" />
+    <path d="M7 16h10" />
+    <path d="M8 12h.01" />
+    <rect width="20" height="16" x="2" y="4" rx="2" />
+  </symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24">
+    <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" />
+    <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
+    <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
+  </symbol>
+  <symbol id="i-layout-grid" viewBox="0 0 24 24">
+    <rect width="7" height="7" x="3" y="3" rx="1" />
+    <rect width="7" height="7" x="14" y="3" rx="1" />
+    <rect width="7" height="7" x="14" y="14" rx="1" />
+    <rect width="7" height="7" x="3" y="14" rx="1" />
+  </symbol>
+  <symbol id="i-list-filter" viewBox="0 0 24 24">
+    <path d="M2 5h20" />
+    <path d="M6 12h12" />
+    <path d="M9 19h6" />
+  </symbol>
+  <symbol id="i-list-tree" viewBox="0 0 24 24">
+    <path d="M8 5h13" />
+    <path d="M13 12h8" />
+    <path d="M13 19h8" />
+    <path d="M3 10a2 2 0 0 0 2 2h3" />
+    <path d="M3 5v12a2 2 0 0 0 2 2h3" />
+  </symbol>
+  <symbol id="i-maximize" viewBox="0 0 24 24">
+    <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+    <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+    <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+    <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+  </symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24">
+    <path d="m8 6 4-4 4 4" />
+    <path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22" />
+    <path d="m20 22-5-5" />
+  </symbol>
+  <symbol id="i-minimize" viewBox="0 0 24 24">
+    <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+    <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+    <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+    <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+  </symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24">
+    <rect width="20" height="14" x="2" y="3" rx="2" />
+    <line x1="8" x2="16" y1="21" y2="21" />
+    <line x1="12" x2="12" y1="17" y2="21" />
+  </symbol>
+  <symbol id="i-mouse-pointer-2" viewBox="0 0 24 24">
+    <path d="M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z" />
+  </symbol>
+  <symbol id="i-move-horizontal" viewBox="0 0 24 24">
+    <path d="m18 8 4 4-4 4" />
+    <path d="M2 12h20" />
+    <path d="m6 8-4 4 4 4" />
+  </symbol>
+  <symbol id="i-move-left" viewBox="0 0 24 24">
+    <path d="m6 8-4 4 4 4" />
+    <path d="M2 12h20" />
+  </symbol>
+  <symbol id="i-move-right" viewBox="0 0 24 24">
+    <path d="m18 8 4 4-4 4" />
+    <path d="M2 12h20" />
+  </symbol>
+  <symbol id="i-network" viewBox="0 0 24 24">
+    <rect x="16" y="16" width="6" height="6" rx="1" />
+    <rect x="2" y="16" width="6" height="6" rx="1" />
+    <rect x="9" y="2" width="6" height="6" rx="1" />
+    <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" />
+    <path d="M12 12V8" />
+  </symbol>
+  <symbol id="i-panel-left" viewBox="0 0 24 24">
+    <rect width="18" height="18" x="3" y="3" rx="2" />
+    <path d="M9 3v18" />
+  </symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24">
+    <rect x="14" y="3" width="5" height="18" rx="1" />
+    <rect x="5" y="3" width="5" height="18" rx="1" />
+  </symbol>
+  <symbol id="i-play" viewBox="0 0 24 24">
+    <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+  </symbol>
+  <symbol id="i-refresh-cw" viewBox="0 0 24 24">
+    <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+    <path d="M21 3v5h-5" />
+    <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+    <path d="M8 16H3v5" />
+  </symbol>
+  <symbol id="i-rotate-ccw" viewBox="0 0 24 24">
+    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+    <path d="M3 3v5h5" />
+  </symbol>
+  <symbol id="i-route" viewBox="0 0 24 24">
+    <path d="M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15" />
+    <circle cx="18" cy="19" r="3" />
+    <circle cx="6" cy="5" r="3" />
+  </symbol>
+  <symbol id="i-shrink" viewBox="0 0 24 24">
+    <path d="m15 15 6 6m-6-6v4.8m0-4.8h4.8" />
+    <path d="M9 19.8V15m0 0H4.2M9 15l-6 6" />
+    <path d="M15 4.2V9m0 0h4.8M15 9l6-6" />
+    <path d="M9 4.2V9m0 0H4.2M9 9 3 3" />
+  </symbol>
+  <symbol id="i-skip-back" viewBox="0 0 24 24">
+    <path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z" />
+    <path d="M3 20V4" />
+  </symbol>
+  <symbol id="i-skip-forward" viewBox="0 0 24 24">
+    <path d="M21 4v16" />
+    <path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z" />
+  </symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24">
+    <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" />
+    <path d="M20 2v4" />
+    <path d="M22 4h-4" />
+    <circle cx="4" cy="20" r="2" />
+  </symbol>
+  <symbol id="i-split" viewBox="0 0 24 24">
+    <path d="M16 3h5v5" />
+    <path d="M8 3H3v5" />
+    <path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3" />
+    <path d="m15 9 6-6" />
+  </symbol>
+  <symbol id="i-square-code" viewBox="0 0 24 24">
+    <path d="m10 9-3 3 3 3" />
+    <path d="m14 15 3-3-3-3" />
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+  </symbol>
+  <symbol id="i-step-back" viewBox="0 0 24 24">
+    <path d="M13.971 4.285A2 2 0 0 1 17 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z" />
+    <path d="M21 20V4" />
+  </symbol>
+  <symbol id="i-step-forward" viewBox="0 0 24 24">
+    <path d="M10.029 4.285A2 2 0 0 0 7 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z" />
+    <path d="M3 4v16" />
+  </symbol>
+  <symbol id="i-table-2" viewBox="0 0 24 24">
+    <path d="M3 9h18" />
+    <path d="M9 3v18" />
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+  </symbol>
+  <symbol id="i-target" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10" />
+    <circle cx="12" cy="12" r="6" />
+    <circle cx="12" cy="12" r="2" />
+  </symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24">
+    <path d="M12 19h8" />
+    <path d="m4 17 6-6-6-6" />
+  </symbol>
+  <symbol id="i-triangle-alert" viewBox="0 0 24 24">
+    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+    <path d="M12 9v4" />
+    <path d="M12 17h.01" />
+  </symbol>
+  <symbol id="i-workflow" viewBox="0 0 24 24">
+    <rect width="8" height="8" x="3" y="3" rx="2" />
+    <path d="M7 11v4a2 2 0 0 0 2 2h4" />
+    <rect width="8" height="8" x="13" y="13" rx="2" />
+  </symbol>
+  <symbol id="i-x" viewBox="0 0 24 24">
+    <path d="M18 6 6 18" />
+    <path d="m6 6 12 12" />
+  </symbol>
+</svg>
+<script src="data.js"></script>
+<script src="deck.js"></script>
+</body>
+</html>
