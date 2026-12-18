@@ -19,6 +19,7 @@ public final class Grammar {
     private final List<Terminal> actionTerminals;
     private final Map<String, Terminal> terminalsByName;
     private final Map<String, Nonterminal> nonterminalsByName;
+    private final Map<Nonterminal, List<Production>> productionsByLhs;
 
     public Grammar(
             Nonterminal startSymbol,
@@ -60,6 +61,16 @@ public final class Grammar {
             nonterminalMap.put(nonterminal.name(), nonterminal);
         }
         this.nonterminalsByName = Collections.unmodifiableMap(nonterminalMap);
+
+        Map<Nonterminal, List<Production>> byLhs = new LinkedHashMap<>();
+        for (Production production : this.productions) {
+            byLhs.computeIfAbsent(production.lhs(), ignored -> new ArrayList<>()).add(production);
+        }
+        Map<Nonterminal, List<Production>> immutableByLhs = new LinkedHashMap<>();
+        for (Map.Entry<Nonterminal, List<Production>> entry : byLhs.entrySet()) {
+            immutableByLhs.put(entry.getKey(), List.copyOf(entry.getValue()));
+        }
+        this.productionsByLhs = Collections.unmodifiableMap(immutableByLhs);
 
         List<Symbol> symbols = new ArrayList<>();
         symbols.addAll(this.terminals);
@@ -134,6 +145,10 @@ public final class Grammar {
         return terminalsByName.containsKey(name);
     }
 
+    public List<Production> productionsFor(Nonterminal nonterminal) {
+        return productionsByLhs.getOrDefault(nonterminal, List.of());
+    }
+
     @Override
     public String toString() {
         StringBuilder builder = new StringBuilder();
@@ -143,4 +158,3 @@ public final class Grammar {
         return builder.toString();
     }
 }
-
