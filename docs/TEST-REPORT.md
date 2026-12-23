@@ -1,6 +1,6 @@
 # LALR(1) Parser — Test Report
 
-**Group 9** · **Date:** 2026-12-18
+**Group 9** · **Date:** 2026-12-23
 
 ## 1. Environment
 
@@ -10,9 +10,12 @@
 | JDK | OpenJDK 27.0.1.1 (runtime `/usr/lib/jvm/java-27-openjdk`) |
 | Maven | Apache Maven 3.10.2 |
 | FlatLaf | 3.8 |
+| FlatLaf extras | 3.8 |
+| jsvg (transitive) | 2.2.0 |
 | JLaTeXMath | 1.0.7 |
 | JUnit Jupiter | 5.14.5 |
-| Display used for GUI verification | Xvfb virtual display, 1440×960×24 |
+| Bundled fonts | Inter 4.1, Geist Mono 1.10.0, STIX Two Math |
+| Display used for GUI verification | Xvfb virtual display, 1440×960×24 and 1440×1000×24 |
 
 The Maven tests are headless; Maven Surefire is configured with
 `-Djava.awt.headless=true`. The real Swing application was run on the virtual
@@ -20,7 +23,7 @@ display for the GUI checks and screenshots.
 
 ## 2. Build and test commands
 
-Committing the documented command is `mvn test` / `mvn package`. In this workspace
+The documented commands are `mvn test` / `mvn package`. In this workspace
 `~/.m2` is not writable, so the test session used a pre-populated workspace-local
 repository:
 
@@ -32,23 +35,24 @@ mvn -Dmaven.repo.local=.m2repository package
 Results:
 
 ```text
-Tests run: 26, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 29, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
 `mvn package` produced `target/lalr-parser-1.0.0.jar` (shaded, self-contained).
-The JAR's manifest main class is `lalr.ui.Main`.
+The JAR's manifest main class is `lalr.ui.Main`. The shaded JAR also contains the
+project `LICENSE` and the bundled font/icon notices.
 
 ## 3. Automated test results
 
 | Test class | Tests | Failures | Errors | Skipped | Coverage |
 |---|---:|---:|---:|---:|---|
 | `lalr.core.grammar.GrammarReaderTest` | 7 | 0 | 0 | 0 | All four samples; comments, quoted terminals, both arrows; repeated LHS and epsilon forms; warnings; every semantic hard-error category; malformed syntax; syntax-error locations |
-| `lalr.core.analysis.AutomataTest` | 4 | 0 | 0 | 0 | Reference state counts; FIRST/FOLLOW; LALR propagation vs. SLR; propagation vs. merged canonical lookaheads |
+| `lalr.core.analysis.AutomataTest` | 5 | 0 | 0 | 0 | Reference state counts; FIRST/FOLLOW; LALR propagation vs. SLR; propagation vs. merged canonical lookaheads; CLR-to-LALR core merge groups |
 | `lalr.core.analysis.ParsingTableTest` | 3 | 0 | 0 | 0 | Reference counts and conflicts; exact conflict cells; three-mode comparison |
 | `lalr.core.parse.ParserTest` | 6 | 0 | 0 | 0 | All 26 cases in all three modes; reference trace; tree shape; epsilon leaves; reserved tokens; blocked trace/tree |
-| `lalr.ui.UiSmokeTest` | 6 | 0 | 0 | 0 | Headless workbench construction; sample A analysis/simulation; blocked LALR sample B; invalid grammar; empty-input sample D; invalid input; reserved tokens |
-| **Total** | **26** | **0** | **0** | **0** | |
+| `lalr.ui.UiSmokeTest` | 8 | 0 | 0 | 0 | Headless workbench construction; sample A analysis/simulation; blocked LALR sample B; invalid grammar; empty-input sample D; invalid input; reserved tokens; bundled fonts/icons; I-state naming and math scaling |
+| **Total** | **29** | **0** | **0** | **0** | |
 
 The reference counts are covered explicitly by the automata/table tests and by the
 parser matrix: grammar (a) 10/14 states, state 4 SLR `=` conflict `s8, r5`; grammar
@@ -116,18 +120,22 @@ Outcome totals are SLR(1): 7 accept / 6 reject / 13 blocked; LALR(1): 11 accept 
 
 ## 5. GUI verification
 
-The final application was run on Xvfb with the real FlatLaf light theme. The actual
-Swing frame was driven through real X11 mouse/keyboard events and Swing component
-actions. The captures of that run are in [`docs/screenshots/`](screenshots/) and are
-also the GUI images used by the slide deck. The GUI harnesses were temporary and are
-not part of the Maven test suite; the Maven suite remains headless per §11.3.
+The final application was run on Xvfb with the real FlatLaf macOS light and dark
+themes, the bundled fonts, and the new appearance controls. The actual Swing frame
+was driven through real X11 mouse/keyboard events and Swing component actions. The
+legacy harnesses were rerun against the final build, and an appearance harness
+covered the issue-driven additions. The captures of that run are in
+[`docs/screenshots/`](screenshots/) and are also the GUI images used by the slide
+deck. The GUI harnesses were temporary and are not part of the Maven test suite; the
+Maven suite remains headless per §11.3.
 
 | Harness | Checks | Failures | Exercised |
 |---|---:|---:|---|
-| `GuiFileCheck` | 59 | 0 | Startup and theme; open grammar into an untouched and a non-empty tab; open input; Save Grammar/Save Grammar As/Save Input/Save Input As; unassociated Save As fallback; dirty marker; close prompts Save/Cancel/Discard; open-input-over-modified prompt; Samples menu for A–D; test-input selector and case loading; new-analysis/exit prompts; file menu wiring |
+| `GuiFileCheck` | 59 | 0 | Startup and macOS Light theme; open grammar into an untouched and a non-empty tab; open input; Save Grammar/Save Grammar As/Save Input/Save Input As; unassociated Save As fallback; dirty marker; close prompts Save/Cancel/Discard; open-input-over-modified prompt; Samples menu for A–D; test-input selector and case loading; new-analysis/exit prompts; file menu wiring |
 | `GuiParseCheck` | 44 | 0 | Analyze button and background completion; Simulate; trace rows; First/Previous/Next/Last; speed and Play/Pause; click-row jump; ACTION/GOTO detail; real Home/End/Left/Right/Space keyboard input; accept-only View parse tree; tree canvas and outline; mode-change and input-change clearing; blocked sample B |
 | `GuiGraphCheck` | 19 | 0 | Item Sets LR(0) closure toggle; Fit/Reset/Zoom In/Zoom Out; mouse-wheel zoom; drag pan; graph-node click ↔ state-list sync; Lookaheads closure rows; Tables mode default and SLR/CLR switching; SLR FOLLOW visibility; conflict detail text |
-| **Total** | **122** | **0** | |
+| `GuiAppearanceCheck` | 41 | 0 | Status-bar and menu theme synchronization; macOS Light ↔ Dark; light/dark LaTeX labels and canvases; icons on tabs, menus, and toolbar buttons; bundled Inter, Geist Mono, and STIX Two Math; Settings dialog defaults, LaTeX preview, live interface-size apply, and reset; analysis progress; LALR merge view with I1,9; canonical-to-LALR mapping; parse Step progress |
+| **Total** | **163** | **0** | |
 
 Real keyboard input was injected with `xdotool` after focusing the trace table; the
 resulting checks are the Home/End/Left/Right/Space rows in the parse harness. Pointer
@@ -144,18 +152,19 @@ well.
 | Samples menu opens each grammar and its default first valid input; test-input selector lists cases and loads without Analyze/Simulate | Pass — file harness; selector lists 7 cases for A and loads a5 |
 | Analyze hard errors show diagnostics and leave results empty; warnings do not block | Pass — `GrammarReaderTest` covers every error category and warnings; `UiSmokeTest` runs an invalid grammar through the workbench and asserts no analysis. Diagnostics are rendered from the reader's located messages; clicking a diagnostic is wired to the source location. |
 | FIRST phase shows all nonterminals and `ε` for nullable ones | Pass — capture `03-sample-a-first.png`; nullable sample D capture `14-sample-d-first.png`; `AutomataTest` FIRST/FOLLOW values |
-| Item Sets LR(0) kernels + closure; full CLR(1); DFA wheel zoom, drag pan, Fit/Reset, node selection, list/graph sync, layered layout | Pass — captures `04`, `05`; graph harness |
+| Item Sets LR(0) kernels + closure; full CLR(1); LALR(1) merge view and I-state names; DFA wheel zoom, drag pan, Fit/Reset, node selection, list/graph sync, layered layout | Pass — captures `04`, `05`, `05b`; graph harness; appearance harness checks for the three views, I1,9 naming, merged constituent detail, and canonical-to-LALR mapping |
 | Lookaheads propagation/final tables; `#` only as indicator; final sets no `#`; closure adds rows | Pass — capture `06`; graph harness closure row-count check; `AutomataTest` propagation values |
 | Tables SLR/LALR/CLR notation; conflicts highlighted; conflict details; SLR FOLLOW; LALR propagation | Pass — captures `07`, `08`, `12`; graph harness mode switching, FOLLOW visibility, conflict details |
-| Parse mode selector and Simulate; blocked modes; trace; First/Previous/Next/Last; Play/Pause; speed; row jump; keyboard; ACTION/GOTO; input/mode clearing; reserved tokens | Pass — parse harness (44 checks); `UiSmokeTest` reserved-token and invalid-input cases; capture `09`/`09b`/`13` |
+| Parse mode selector and Simulate; blocked modes; trace; First/Previous/Next/Last; Play/Pause; speed; row jump; keyboard; ACTION/GOTO; input/mode clearing; reserved tokens; step progress | Pass — parse harness (44 checks); appearance harness progress checks; `UiSmokeTest` reserved-token and invalid-input cases; captures `09`/`09b`/`13` |
 | Accept-only View parse tree; tree root/labels/tokens/ε; no `$`/augmented root; outline; clears on change and absent after error/blocked | Pass — parse harness; capture `10`; `ParserTest` tree shape and epsilon leaves |
 | Compare counts for all modes, no per-input outcomes | Pass — capture `11`; `ParsingTableTest` comparison |
-| FlatLaf light theme, no theme toggle, no export/combined file/in-app test runner | Pass — theme and title checks in file harness; menu/action review; the window has no such controls |
+| Appearance: FlatLaf macOS Light starts active; status-bar switch and Settings menu toggle Dark; custom canvases, LaTeX labels, trace table, and parse tree repaint; bundled fonts and Settings dialog work; icons and progress indicators are present | Pass — `GuiAppearanceCheck` 41 checks; captures `15`/`16`; theme/control checks in `GuiFileCheck`; icon and Settings menu review |
+| No export, combined grammar/input file, or in-app test runner | Pass — file harness and menu/action review; the window has no such controls |
 | Empty input for (d) accepts in all modes; (a)/(b) expected blocking; invalid inputs reject in non-conflicted modes; (c)/(d) accept/reject | Pass — full Appendix B matrix above; `ParserTest` |
 
 ## 6. Known limitations
 
-These are scope limitations of the specification, not regressions:
+These are scope or verification limitations, not regressions:
 
 - The grammar language is line-oriented BNF with no start-symbol declaration,
   grouping/repetition, imports, or quoted-terminal escape sequences. `$` and `#` are
@@ -168,6 +177,11 @@ These are scope limitations of the specification, not regressions:
 - Compare is counts-only and does not run the current input in all modes.
 - The application has no CLI and no in-app test runner.
 - LALR(1) is computed by propagation, not by constructing and merging canonical
-  states; merged-CLR is used only as the automated test invariant.
-- UI behavior is verified through the temporary Xvfb harnesses and captured
-  screenshots described in §5, not as part of the headless Maven suite.
+  states; the CLR-to-LALR merge map is used only for display (I-state constituents)
+  and the automated test invariant.
+- Swing rendering, real X11 interactions, and appearance changes are verified through
+  the temporary Xvfb harnesses and captured screenshots described in §5, not by the
+  headless Maven suite.
+- Appearance changes (theme and font choices) are applied live and stored with Java
+  Preferences. The verification sandbox could not lock the user-preferences store, so
+  cross-restart persistence was not exercised.

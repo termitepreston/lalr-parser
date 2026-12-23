@@ -1,14 +1,14 @@
 # Group 9 — LALR(1) Parser: Software Specification
 
-**Version:** 1.0  
-**Date:** 2026-12-18  
-**Status:** Approved for implementation, based on the project owner's confirmation of the design summary; this document is its detailed elaboration
+**Version:** 1.1  
+**Date:** 2026-12-23  
+**Status:** Approved for implementation; incorporates the issue-driven amendments for issues #1–#7
 
-**Requirement source:** [Compiler Design - Initial Requirements.pdf](<Compiler Design - Initial Requirements.pdf>)
+**Requirement source:** [Compiler Design - Initial Requirements.pdf](<Compiler Design - Initial Requirements.pdf>), plus the project owner's GitHub issues #1–#7 (2026-12-23)
 
-**Companion documents:** [GLOSSARY.md](../GLOSSARY.md), [ADR-0001](adr/0001-java-swing-flatlaf-stack.md), [ADR-0002](adr/0002-required-clr-comparison.md)
+**Companion documents:** [GLOSSARY.md](../GLOSSARY.md), [ADR-0001](adr/0001-java-swing-flatlaf-stack.md), [ADR-0002](adr/0002-required-clr-comparison.md), [ADR-0003](adr/0003-appearance-and-fonts.md), [ADR-0004](adr/0004-lalr-merge-view.md)
 
-This specification is the agreed elaboration of the Group 9 assignment. It is normative for implementation and acceptance. It resolves the open details of the assignment; where a course-supplied "General Rules" document later defines a different grammar input format, that document takes precedence for the grammar format, and this specification must be updated accordingly. The project owner approved the consolidated design summary in this session on 2026-12-18; this document is its detailed elaboration.
+This specification is the agreed elaboration of the Group 9 assignment. It is normative for implementation and acceptance. It resolves the open details of the assignment; where a course-supplied "General Rules" document later defines a different grammar input format, that document takes precedence for the grammar format, and this specification must be updated accordingly. The project owner approved the consolidated design summary on 2026-12-18 and the issue-driven amendments on 2026-12-23; this document is its detailed elaboration.
 
 The specification is a design document. It does not itself deliver the application source code, automated tests, user guide, test report, or slide deck.
 
@@ -56,10 +56,14 @@ The specification covers:
 - input-string tokenization and the reserved markers;
 - the analysis pipeline and the algorithms used by the application;
 - the graphical user interface, rendering, and interactive parse simulation;
+- bundled fonts, the light/dark appearance system, the icon set, progress
+  indicators, and the settings surface introduced by issues #4 and #7;
+- the I-state naming and CLR-to-LALR merge display introduced by issues #2 and #3;
 - file and editor behavior;
 - the architecture, dependencies, and non-functional requirements;
 - automated and manual verification;
-- the remaining assignment deliverables: user guide, test report, and interactive slide deck; and
+- the remaining assignment deliverables: user guide, test report, interactive slide
+  deck, the Typst/Fletcher workflow poster, and the project license; and
 - the explicit exclusions and limitations.
 
 ### 1.3 Precedence and interpretation
@@ -99,10 +103,13 @@ Unless explicitly stated otherwise, whitespace means Unicode whitespace. Grammar
 
 The product is one Swing application with:
 
+- a menu bar with **File**, **Samples**, **Settings**, and **Help** menus;
 - a top row of **horizontal analysis tabs**, one per grammar analysis;
 - within each analysis, a **vertical phase strip** with the eight phases listed in §3.1;
 - plain-text editors for the grammar and the input string;
-- read-only analysis views, the DFA canvases, the parse-tree canvas, the trace table, and the comparison summary.
+- read-only analysis views, the DFA canvases, the parse-tree canvas, the trace table, and the comparison summary; and
+- a status area with operation messages, an analysis progress indicator, and the
+  appearance switch.
 
 The vertical phases are, in order:
 
@@ -126,6 +133,10 @@ The vertical phases are, in order:
 7. When the replay reaches **accept**, the Parse Tree phase is populated and a **View parse tree** action is offered.
 8. Examples and test inputs are available from the Samples menu and the Parse-phase test-input selector. Loading them does not run Analyze or Simulate automatically.
 9. Grammar and input buffers may be saved back to files; analysis results, traces, and parse trees are not exported.
+
+The **Settings** menu and the status-bar switch change typography and the light/dark
+theme without changing the grammar, input, tables, trace, or tree. Appearance
+preferences are independent of analysis state.
 
 ### 3.3 User-facing invariants
 
@@ -273,7 +284,9 @@ For a grammar that passes validation, **Analyze** computes and stores, for the a
 4. the canonical CLR(1) automaton and its item sets and transitions;
 5. the LALR(1) final lookahead sets for kernel items and the propagation relationships;
 6. the SLR(1), LALR(1), and CLR(1) parsing tables and their conflicts;
-7. the comparison summary.
+7. the comparison summary; and
+8. the display-only grouping of canonical CLR(1) states by shared LR(0) core, used
+   to name and explain LALR(1) states in the Item Sets phase.
 
 All three tables MUST be built even when one or more of them has conflicts. Conflicts are results, not analysis failures. A grammar with warnings is analyzed normally.
 
@@ -342,7 +355,7 @@ for each [A -> α • B β, a] in I and each production B -> γ:
 
 Here `FIRST(β a)` treats `a` as a terminal and applies the nullable rule to the sequence `β a`: if `β` is nullable, `a` is included. The initial item is `[S' → • S, $]`.
 
-The canonical LR(1) automaton uses the same GOTO operation and fixed-point closure, with its own state set and its own BFS state numbering. It is displayed in the Item Sets phase as full LR(1) item sets. The canonical CLR(1) states are not the LALR(1) states; CLR(1) may split states that LALR(1) merges.
+The canonical LR(1) automaton uses the same GOTO operation and fixed-point closure, with its own state set and its own BFS state numbering. It is displayed in the Item Sets phase as full LR(1) item sets under the `I_n` state naming of §7.4. The canonical CLR(1) states are not the LALR(1) states; CLR(1) may split states that LALR(1) merges.
 
 ### 6.5 LALR(1) lookahead propagation
 
@@ -378,6 +391,13 @@ The final lookahead sets of all kernel items are the result. The repeated-copy l
 Rows and sets are ordered by §6.9. The dummy symbol `#` appears only in the propagation computation and, as an indicator, in the propagation table. It is not shown as a member of a final lookahead set.
 
 **Cross-check invariant.** For every grammar, the final LALR(1) lookahead sets MUST equal the sets obtained by constructing the canonical LR(1) automaton, merging CLR states that have the same LR(0) state core, and taking the union of the lookaheads of the merged items. This is an automated-test invariant only; the production computation MUST remain the propagation algorithm above. The worked example for grammar (a) is in Appendix A.
+
+**Item-set display.** The Item Sets phase also presents a LALR(1) view. For display,
+each LALR(1) state is named by the canonical CLR(1) state IDs that share its LR(0)
+core, e.g. `I_{1,9}` for the canonical states 1 and 9. The view shows the final
+lookaheads computed by the propagation algorithm, together with the constituent
+canonical state list. This grouping is not used to compute the LALR(1) lookaheads,
+table, parser, or trace; it only makes the merge relationship visible.
 
 ### 6.6 Parsing table construction
 
@@ -492,11 +512,11 @@ These invariants are tested by the automated suite in §11.3.
 
 ### 7.1 Overall layout
 
-The application is one resizable desktop window titled **“LALR(1) Parser — Group 9”** (the analysis name may also appear). It has a menu bar, a horizontal grammar-analysis tab row, a vertical phase strip inside the active analysis, the active phase content, and a status area.
+The application is one resizable desktop window titled **“LALR(1) Parser — Group 9”** (the analysis name may also appear). It has a menu bar, a horizontal grammar-analysis tab row, a vertical phase strip inside the active analysis, the active phase content, and a status area with an analysis progress indicator and the appearance switch.
 
 ```text
 +------------------------------------------------------------------+
-| File   Samples   Help                                           |
+| File   Samples   Settings   Help                                |
 +------------------------------------------------------------------+
 | [Untitled *] [expression.bnf] [sample-a.bnf] ...                |
 +----------------+-------------------------------------------------+
@@ -509,15 +529,21 @@ The application is one resizable desktop window titled **“LALR(1) Parser — G
 | Parse Tree     |                                                 |
 | Compare        |                                                 |
 +----------------+-------------------------------------------------+
-| status / analysis / simulation message                           |
+| status / analysis / simulation message      [progress] [theme]  |
 +------------------------------------------------------------------+
 ```
 
-- The horizontal tabs are classic top tabs and the vertical phases are tabs on the left side of the active analysis. The user can click any numbered analysis tab and any phase tab.
+- The horizontal tabs are classic top tabs and the vertical phases are tabs on the left side of the active analysis. Analysis and phase tabs carry icons. The user can click any analysis tab and any phase tab.
 - A tab title is the loaded grammar file's name, or `Untitled`, plus `*` when the analysis has unsaved changes. The title does not change when a test input is selected; the input's file association is tracked independently.
 - Each analysis tab keeps its grammar, input, selected mode, analysis results, trace, and tree independently. Switching tabs preserves all of them.
 - The initial phase of a newly created analysis is **Grammar**. On startup the application opens one blank Untitled analysis tab and selects Grammar.
 - Until a successful Analyze has computed results for the current grammar, the results phases show a neutral placeholder such as “Analyze the grammar to populate this phase”; the Parse Tree phase shows “Run a successful parse to build the parse tree.” Placeholders are not errors.
+- The status area reports the latest message. While Analyze is running it shows an
+  indeterminate progress bar; the Parse phase separately shows a step progress bar
+  (§7.8). The theme switch at the right edge toggles the macOS Light and macOS Dark
+  themes.
+- The **Settings** menu provides **Fonts…**, **Reset fonts to defaults**, and a
+  **Dark mode** check item that is synchronized with the status-bar switch.
 
 ### 7.2 Grammar phase
 
@@ -540,28 +566,65 @@ The FIRST phase displays, in reference nonterminal order, `FIRST(A)` for every n
 
 ### 7.4 Item Sets phase
 
-The Item Sets phase has a type selector with two views:
+The Item Sets phase has a type selector with three views:
 
-- **LR(0)** — the LR(0) automaton, used by both SLR(1) and LALR(1);
-- **CLR(1)** — the canonical LR(1) automaton.
+- **LR(0) kernels** — the LR(0) automaton, used by both SLR(1) and LALR(1);
+- **CLR(1) items** — the canonical LR(1) automaton; and
+- **LALR(1) items** — the LR(0) states with their propagation-final lookaheads and
+  their canonical CLR(1) constituent states.
 
-Both views use the same three-part layout: a state list, a DFA canvas, and a state-detail pane. The state list and the canvas are synchronized. Selecting a node in the canvas selects its row in the list; selecting a row selects and highlights its node.
+All three views use the same three-part layout: a state list, a DFA canvas, and a
+state-detail pane. The state list and the canvas are synchronized. Selecting a node
+in the canvas selects its row in the list; selecting a row selects and highlights
+its node.
 
-**LR(0) view.** The state list is the primary display of each state's kernel items. A **Show closure** toggle expands each state to its full LR(0) item set (kernel plus closure). Each state shows its state number, kernel items (or closure when toggled), and outgoing transitions. The DFA canvas shows the same transitions. The state-detail pane shows the complete selected item set and its transitions.
+**State naming.** Item-set states are named `I_n`, where `n` is the underlying LR(0)
+or canonical CLR(1) state index. A LALR(1) state that represents a merge of
+canonical states is named by its constituent CLR(1) indices, e.g. `I_{1,9}`. Commas
+separate multi-digit constituents so the name stays unambiguous. The `I` notation is
+a display convention layered over the existing numeric state indices; it does not
+renumber the automata.
 
-**CLR(1) view.** The state list shows each canonical state's full LR(1) item set. The DFA canvas nodes show the state number and a compact core summary; selecting a node opens the complete LR(1) item set in the detail pane. A Show closure toggle is unnecessary for CLR(1) because the full LR(1) item set is already shown.
+**LR(0) view.** The state list is the primary display of each state's kernel items.
+A **Show closure** toggle expands each state to its full LR(0) item set (kernel plus
+closure). Each state shows its `I_n` name, kernel items (or closure when toggled),
+and outgoing transitions. The DFA canvas shows the same transitions. The
+state-detail pane shows the complete selected item set, its transitions, and the
+corresponding LALR(1) state name.
+
+**CLR(1) view.** The state list shows each canonical state's `I_n` name and full
+LR(1) item set. The DFA canvas nodes show the `I_n` name and a compact core summary;
+selecting a node opens the complete LR(1) item set in the detail pane. A Show
+closure toggle is unnecessary for CLR(1) because the full LR(1) item set is already
+shown. When a canonical state shares its LR(0) core with other canonical states, the
+state row and detail pane identify the LALR(1) state it belongs to, for example
+**Merges into LALR(1) state I_{1,9}**.
+
+**LALR(1) view.** Each row is one LR(0) state. Its heading lists the canonical
+CLR(1) states grouped by that state's LR(0) core, for example `I_{1,9}`. The row
+shows the kernel items with the propagation-final LALR(1) lookahead sets; the
+**Show closure** toggle expands the rows to the complete LALR(1) item set. The
+detail pane shows the complete set and the constituent list (for example **Merged
+from CLR(1) states I1, I9**). The DFA canvas uses the merged names and the LR(0)
+transitions. The LALR(1) view is a presentation of the same propagation-final
+lookaheads; it does not add a second lookahead computation.
 
 **DFA canvas.** The DFA canvas is a custom Swing canvas with an infinite content plane, not a fixed-size graph and not JGraphX.
 
 - Mouse-wheel zoom is centered on the pointer.
 - Dragging on empty canvas pans the view.
 - **Fit** scales and centers the graph so all reachable states are visible. **Reset view** returns to the initial placement.
-- Nodes are labeled with the state number and its kernel/core items; transitions are labeled with grammar symbols. State numbers are visually distinct from grammar symbols.
+- Nodes are labeled with the `I_n` state name and its kernel/core items; transitions
+  are labeled with grammar symbols. State names are visually distinct from grammar
+  symbols.
 - Clicking a node selects it; the detail pane updates. There are no editable nodes and the layout is deterministic rather than user-maintained.
 - The graph MAY include a self-loop component for a transition back to the same state and MAY route multiple edges between the same pair of states so each label remains readable.
 - The layout is layered by shortest BFS distance from state 0, with state order within a layer, so that the two automata have deterministic, reproducible graphs.
 
-The LR(0) and CLR(1) views MUST use the same state numbering and production numbering as the tables and Appendix A.
+The underlying LR(0) and CLR(1) state numbering is the same as the tables and
+Appendix A; the visible `I_n` names add a prefix and subscript. The LALR(1) view
+orders its rows by LR(0) state and uses the canonical constituents only for naming
+and explanation. The Tables and Parse phases retain numeric state indices.
 
 ### 7.5 Lookaheads phase
 
@@ -612,6 +675,7 @@ The Parse phase MUST provide:
 - **First**, **Previous**, **Next**, and **Last** controls;
 - **Play/Pause**;
 - an adjustable playback speed;
+- a **Step X of Y** progress bar above the trace that reflects the current row;
 - clicking a trace row to jump to that row;
 - keyboard operation of the same controls (at minimum: Home/End, Left/Right, Space, and a way to change speed);
 - automatic stop at the final `accept` or `error` row; and
@@ -639,12 +703,53 @@ The Compare phase displays the counts-only summary of §6.8: one column per mode
 
 ### 7.11 Rendering, typography, and look and feel
 
-- The application MUST use **FlatLaf** (pinned at 3.8) with `FlatLightLaf` and no theme toggle. FlatLaf supplies the controls, tab styling, menu styling, and light color palette.
-- **JLaTeXMath** (pinned at 1.0.7) renders every displayed production: the augmented grammar, item labels, lookahead entries, DFA node labels, and parse-tree node labels. The source editors stay plain text and are not WYSIWYG.
-- Rendering happens after Analyze, not live during typing. A rendering failure for an unusual quoted terminal MUST fall back to plain text for that label rather than crash or hide the result.
-- The custom canvas uses colors consistent with the light FlatLaf palette. No dark theme is provided.
-- State identifiers and grammar symbols are visually distinguishable. The example stack notation `0 id 5` is an ordering example; implementations SHOULD render state identifiers in a distinct style so a terminal spelling resembling a number is not ambiguous.
-- The application MUST be usable on the course/project machine without network access. No remote fonts, resources, or analysis services are used by the application.
+- The application MUST use **FlatLaf** 3.8 with the **FlatMacLightLaf** and
+  **FlatMacDarkLaf** themes. macOS Light is the default; the status-bar switch and
+  the **Settings → Dark mode** check item toggle between them and stay synchronized.
+  Switching themes MUST update controls, LaTeX labels, the custom DFA and parse-tree
+  canvases, tables, trace, and status colours without changing analysis data.
+- The appearance MUST use the bundled **Inter** family for the interface and
+  **Geist Mono** for monospaced text, with **STIX Two Math** as the default LaTeX
+  family. These families are loaded from application resources, registered with
+  Java's graphics environment, and require no system font installation. The default
+  sizes are 13 pt for interface and monospace text and 15 pt for the LaTeX base.
+- **Settings → Fonts…** MUST provide a family and point-size control for each of
+  interface, monospace, and LaTeX math. The selectors offer the bundled default and
+  the installed families, with a 9–30 pt range. The math size controls the base
+  LaTeX size and scales all LaTeX output proportionally; the interface size controls
+  standard UI text and relative titles; the monospace size controls the grammar and
+  input editors, line numbers, diagnostics, conflict details, configuration area,
+  and other monospaced trace text. Changes MUST apply live to open windows. Cancel
+  discards, Defaults restores the bundled values before applying, and **Reset fonts
+  to defaults** restores them directly. Appearance choices MAY be stored locally
+  with Java Preferences; they are not analysis state.
+- **JLaTeXMath** 1.0.7 renders every displayed production: the augmented grammar,
+  item labels, lookahead entries, DFA node labels, parse-tree node labels, and the
+  current parse action. The selected math family (STIX Two Math by default) applies
+  to the displayed letters, digits, punctuation, Greek letters, arrows, and
+  mathematical symbols. The source editors remain plain text and are not
+  WYSIWYG.
+- Rendering happens after Analyze, not live during typing. A rendering failure for an
+  unusual quoted terminal MUST fall back to plain text for that label rather than
+  crash or hide the result.
+- The UI MUST use the bundled **Lucide** 1.94.0 icon set (ISC) for meaningful
+  actions and navigation, including menu commands, analysis and phase tabs, file
+  and parser controls, graph controls, the theme switch, and the settings dialog.
+  Icons are local SVG assets rendered with FlatLaf extras' `FlatSVGIcon`; their
+  colour follows the hosting component's foreground in both themes. The icon
+  license and attribution MUST be retained.
+- Custom canvases and LaTeX label colours MUST follow the active theme. There is no
+  fixed light-only palette.
+- While Analyze is running, the status area MUST show an indeterminate progress bar
+  and a status message. The Parse phase MUST also show the step progress of §7.8.
+  The status area reports the most recent operation, analysis, simulation, or parse
+  result.
+- State identifiers and grammar symbols are visually distinguishable. The item-set
+  display uses the I naming of §7.4; the example stack notation `0 id 5` is an
+  ordering example. Implementations SHOULD render state identifiers in a distinct
+  style so a terminal spelling resembling a number is not ambiguous.
+- The application MUST be usable without network access. No remote fonts, resources,
+  or analysis services are used by the application.
 
 ### 7.12 Required output coverage
 
@@ -658,6 +763,7 @@ The Compare phase displays the counts-only summary of §6.8: one column per mode
 | VI. Step-by-step parsing trace | Parse phase |
 | VII. Comparison with SLR(1) | Compare phase |
 | CLR(1) item sets with DFA graph | Item Sets phase, CLR(1) view, in addition to the required outputs |
+| LALR(1) item sets with canonical constituents | Item Sets phase, LALR(1) view; propagation-final lookaheads |
 | Parse tree | Parse Tree phase, after accept |
 
 ## 8. Files, editors, samples, and tab behavior
@@ -676,6 +782,9 @@ The application MUST provide these commands through the File menu; the Grammar a
 - **Close Analysis** — close the active analysis tab, subject to the dirty prompt in §8.3.
 - **Exit** — close the application, applying the same prompt to each modified analysis.
 - A **Samples** menu listing the four bundled sample grammars (§8.4).
+- A **Settings** menu with **Fonts…**, **Reset fonts to defaults**, and a **Dark
+  mode** check item, as specified in §7.11; it is synchronized with the status-bar
+  appearance switch.
 - A **Help** menu with an About entry identifying the application and group. Other standard menus/actions MAY be added, but they MUST NOT change the behavior specified here.
 
 Grammar and input file choosers accept any text file. Recommended save extensions are `.bnf` and `.txt`; the application does not require these extensions and does not inspect the extension to decide how to parse a file. There is no combined grammar+input file format.
@@ -707,12 +816,16 @@ The application MUST bundle the four grammars in Appendix B and the test inputs 
 - The **Samples** menu has one entry per grammar, labelled by letter and description: A — LALR(1) not SLR(1); B — LR(1) not LALR(1); C — Expression grammar; D — Epsilon grammar.
 - Choosing a sample opens it in a new analysis tab (reusing an untouched Untitled tab) and loads the sample's first valid input from Appendix B into the input editor. The grammar editor contains the sample grammar. The default input is selected but not parsed.
 - For an analysis opened from a sample, the Parse phase's **test-input selector** lists all Appendix B cases for that sample. Each entry displays its case ID, validity tag, and token text; the empty input is displayed as `(empty)`. Choosing an entry and pressing **Load** replaces the input editor with that case. The selector does not run Analyze or Simulate.
-- The selector lists the input cases only; expected mode-specific outcomes are specified in this document and in the future test report, not enforced as pass/fail by the application.
+- The selector lists the input cases only; expected mode-specific outcomes are specified in this document and in the test report, not enforced as pass/fail by the application.
 - The test inputs are strings of tokens; the same test input may be valid for one grammar and invalid for another. The validity tag is the one in Appendix B.
 
 ### 8.5 Persistence and export
 
-The application does not persist analysis state across restarts and does not export analysis results, tables, traces, or parse trees to files. Grammar and input text are the only files it writes. There is no combined grammar-and-input file and no CLI.
+The application does not persist analysis state across restarts and does not export
+analysis results, tables, traces, or parse trees to files. Grammar and input text
+are the only document files it writes. Appearance choices (theme and font families
+and sizes) are separate local UI preferences and may be stored with Java
+Preferences. There is no combined grammar-and-input file and no CLI.
 
 ## 9. Architecture, build, and dependencies
 
@@ -721,7 +834,11 @@ The application does not persist analysis state across restarts and does not exp
 - The repository is a single Maven project at the repository root. The artifact name is `lalr-parser`; the Java language level is 21.
 - The build MUST work with JDK 21 or later. The development machine used for this specification has JDK 27 and Maven 3.10, so those are known-good build tools.
 - `mvn test` runs the automated test suite. `mvn package` MUST produce an executable JAR that includes the application's runtime dependencies (for example through the Maven Shade plugin). Running the JAR opens the GUI. No Gradle build is required.
-- The future deliverables use these repository paths: `README.md`, `docs/SPEC.md` (this document), `docs/USER-GUIDE.md`, `docs/TEST-REPORT.md`, and `slides/`. Sample grammars and inputs are bundled application resources, not external downloads.
+- The deliverables use these repository paths: `README.md`, `LICENSE`,
+  `docs/SPEC.md` (this document), `docs/USER-GUIDE.md`, `docs/TEST-REPORT.md`,
+  `docs/lalr-workflow.typ`/`.pdf`/`.md`/preview/vendor assets, the bundled font and
+  icon resources, and `slides/`. Sample grammars and inputs are bundled application
+  resources, not external downloads.
 
 ### 9.2 Core/UI boundary
 
@@ -748,14 +865,25 @@ The package root SHOULD be `lalr`, with `lalr.core` and `lalr.ui` subpackages. E
 
 | Dependency | Version | Purpose | License |
 |---|---|---|---|
-| `com.formdev:flatlaf` | 3.8 | Swing look and feel; light theme | Apache License 2.0 |
+| `com.formdev:flatlaf` | 3.8 | Swing look and feel; macOS light/dark themes | Apache License 2.0 |
+| `com.formdev:flatlaf-extras` | 3.8 | Local SVG icon rendering (`FlatSVGIcon`) | Apache License 2.0 |
+| `com.github.weisj:jsvg` | 2.2.0 | Transitive SVG renderer for FlatLaf extras | MIT |
 | `org.scilab.forge:jlatexmath` | 1.0.7 | LaTeX-typeset grammar labels in the UI | GPLv2 with Classpath Exception |
 | `org.junit.jupiter:junit-jupiter` | 5.14.5 | JUnit 5 tests | EPL 2.0 |
+| Bundled fonts | Inter 4.1, Geist Mono 1.10.0, STIX Two Math | Interface, monospace, and math typography | SIL Open Font License 1.1 |
+| Lucide icons | 1.94.0 | Application and slide-deck icon assets | ISC |
 
-- These are the only third-party libraries used by the project. No parser generator, automata library, or graph library (such as JGraphX) is used.
+- These are the only third-party libraries used by the project. The fonts and icons
+  are assets, not libraries. No parser generator, automata library, or graph library
+  (such as JGraphX) is used.
 - Versions MUST be pinned in the Maven POM. Runtime dependencies MUST be included in the executable JAR.
 - The application MUST NOT require network access at runtime. Maven may download dependencies during the build; that is a build-time activity.
-- License notices shipped with the dependencies MUST be preserved. The vendored icon set used by the future slide deck is an asset, not a JavaScript library, and must have its open license and attribution included with the deck.
+- License notices shipped with the dependencies MUST be preserved. The application's
+  bundled font and Lucide icon licenses/attribution MUST be present in the repository
+  and packaged with the application; the project's LICENSE MUST also be packaged.
+  The slide deck's vendored icon set and bundled
+  STIX fonts are local assets, not JavaScript libraries, and must carry their open
+  licenses and attribution with the deck.
 
 ### 9.4 Background work and thread safety
 
@@ -781,8 +909,12 @@ All analysis outputs, tables, graphs, traces, and comparisons MUST be determinis
 - The window is resizable. Editors and tables scroll as needed. Text is readable on a projector-friendly display.
 - The UI provides standard keyboard/menu access to file operations and the interactive simulation controls in §7.8.
 - Grammar and input files are read and written as UTF-8. Saving preserves the buffer text; no automatic implicit line-ending conversion is required beyond normal text I/O.
-- No theme toggle is required; the FlatLaf light theme is the sole theme.
-- The application does not collect, transmit, or persist user data. It has no telemetry and no runtime network dependency.
+- The application defaults to the FlatLaf macOS light theme and provides a synchronized
+  status-bar/menu switch to the macOS dark theme. It provides bundled fonts, an icon
+  set, and the font settings described in §7.11.
+- The application does not collect or transmit user data, has no telemetry, and has
+  no runtime network dependency. Appearance preferences may be stored locally as
+  described in §8.5.
 
 ### 10.4 Performance
 
@@ -790,7 +922,12 @@ No formal asymptotic bound is imposed beyond the algorithms' definitions. The fo
 
 ### 10.5 Persistence and offline operation
 
-Analysis state, selected tabs, traces, and trees are session-only. Only the grammar and input text are saved to files, and only at the user's request. The application MUST work with no network, no database, and no external service. There is no auto-analysis, no auto-save, and no restore-on-start.
+Analysis state, selected tabs, traces, and trees are session-only. Grammar and input
+text are saved only to the user's chosen files upon request. The application MAY
+store the appearance preferences of §8.5 in local Java Preferences. The application
+MUST work with no network, no database, and no external service. There is no
+auto-analysis, no auto-save of analysis results, and no restore-on-start of analysis
+state.
 
 ## 11. Verification and acceptance
 
@@ -833,12 +970,12 @@ The JUnit 5 suite MUST run against the headless core and MUST cover at least:
 2. **FIRST/FOLLOW**: expected nullable status, FIRST sets, and FOLLOW sets for the four grammars, including epsilon grammars and `$` in FOLLOW(start).
 3. **LR(0)**: state counts; kernel and closure membership; transitions; the LR(0) automaton is the shared automaton for SLR and LALR.
 4. **CLR(1)**: canonical state counts and item sets; grammar (b) distinguishes the two contexts of `A → c` and `B → c`; the canonical state count for grammar (c) is 22.
-5. **LALR propagation**: final kernel lookahead sets for grammar (a) match Appendix A; grammar (b) kernel lookahead sets produce the two reduce/reduce cells; for all four grammars the propagation result equals the merged-CLR invariant in §6.5; `#` never appears in final sets.
+5. **LALR propagation**: final kernel lookahead sets for grammar (a) match Appendix A; grammar (b) kernel lookahead sets produce the two reduce/reduce cells; for all four grammars the propagation result equals the merged-CLR invariant in §6.5; `#` never appears in final sets. The display-only grouping of canonical states by LR(0) core is tested, including the known merged groups of the bundled grammars.
 6. **Parsing tables**: state counts, ACTION entries, GOTO entries, the exact conflict cells above, and the absence of conflicts in grammars (c) and (d), for all three modes.
 7. **Parser/trace**: the Appendix B outcomes under each mode; blocked modes produce no trace; invalid tokens produce an error at the correct token; accept/error termination; step-0 and before-action row semantics; stack/input/action contents; the current-configuration table-lookup behavior is a UI check, while trace content is a core test.
 8. **Parse tree**: accepted grammars produce the correct root, children, token leaves, trailing production numbers, and explicit `ε` leaves; epsilon grammar (d) is covered; no tree is produced for error/blocked modes.
 9. **Comparison**: the state/conflict counts of §11.2.
-10. **Architecture**: the core compiles and tests without a display; a dependency check confirms no Swing imports in the core. The UI is not required to be unit-tested.
+10. **Architecture**: the core compiles and tests without a display; a dependency check confirms no Swing imports in the core. Headless Swing smoke tests and the implementation of the requested appearance features are recommended; the final implementation adds tests for bundled fonts/icons, I-state naming, and math scaling. Automated GUI-interaction tests remain out of scope.
 
 The exact test filenames and assertion style are implementation-defined. Tests MUST fail if any reference count, conflict cell, or expected outcome changes.
 
@@ -856,13 +993,13 @@ The following manual checks MUST be performed against the final application:
 - Samples menu opens each sample grammar and its default first valid input; the test-input selector lists the Appendix B cases and loads them without auto-running Analyze/Simulate.
 - Analyze on each hard-error category shows the diagnostic (line and column for syntax errors) and leaves all result phases empty. Valid grammars show warnings without blocking. Editing the grammar clears/invalidates results and disables Parse.
 - FIRST phase shows FIRST for all nonterminals, including `ε` for nullable ones. The FIRST and every other grammar display is LaTeX-typeset, not plain-text in the output.
-- Item Sets phase shows LR(0) kernels with closure toggle and the full CLR(1) item sets for the same grammar; both DFA graphs support wheel zoom, drag pan, fit/reset, node selection, list/graph synchronization, and level layout. The CLR graph is the canonical LR(1) automaton.
+- Item Sets phase shows LR(0) kernels with closure toggle, the full CLR(1) item sets, and the LALR(1) merge view for the same grammar. Item-set states use `I_n` names; LALR names list their canonical CLR constituents and the propagation-final lookaheads; CLR rows/detail identify their LALR destination. All DFA views support wheel zoom, drag pan, fit/reset, node selection, list/graph synchronization, and level layout. The CLR graph is the canonical LR(1) automaton; the LALR view uses the LR(0) transitions.
 - Lookaheads phase shows the propagation table and final lookahead table; `#` is visible only as a propagation indicator; final sets contain only terminals/`$`; the closure option adds non-kernel lookahead rows.
 - Tables phase shows SLR/LALR/CLR tables with correct notation; conflict cells are highlighted; conflict detail and SLR FOLLOW sets are visible; LALR uses propagation lookaheads.
-- Parse phase mode selector and Simulate behavior: blocked modes show conflict blocking and no trace; conflict-free modes show a trace; First/Previous/Next/Last and Play/Pause work; speed changes; rows jump; keyboard controls work; the current table lookup shows the used ACTION and reduce GOTO; input/mode changes clear the trace and tree; no trace is produced on `$`/`#` in input.
+- Parse phase mode selector and Simulate behavior: blocked modes show conflict blocking and no trace; conflict-free modes show a trace; First/Previous/Next/Last and Play/Pause work; speed changes; rows jump; keyboard controls work; the current table lookup shows the used ACTION and reduce GOTO; the Step X of Y progress tracks the current row; input/mode changes clear the trace and tree; no trace is produced on `$`/`#` in input.
 - On accept, the View parse tree action is available; the Parse Tree phase shows a tree rooted at the original start symbol, with nonterminal production labels, token leaves, `ε` leaves where applicable, and no `$` or augmented root. The outline view is available. The tree clears on input/mode change and is absent after error or blocked parse.
 - Compare shows the state and conflict counts for all three modes, with no per-input outcomes.
-- The FlatLaf light theme is active throughout; there is no theme toggle. No result export, combined file, or in-app test runner is present.
+- With default appearance preferences, FlatLaf macOS Light is active. The status-bar switch and the Settings menu toggle macOS Dark and stay synchronized; custom canvases, LaTeX labels, tables, trace, and the parse tree repaint. Settings → Fonts defaults to Inter (interface), Geist Mono (monospace), and STIX Two Math; Apply, Cancel, and Defaults work, and changes apply live. Menus, tabs, and toolbar actions use the bundled Lucide icon set. An analysis progress indicator appears while Analyze runs; the Parse progress bar appears after Simulate. No result export, combined grammar/input file, or in-app test runner is present.
 - Empty input for grammar (d) accepts under all three modes; valid inputs for (a)/(b) show the expected mode blocking; all invalid inputs reject in non-conflicted modes; (c) and (d) accept/reject correctly in all modes.
 
 ### 11.6 Test report and definition of done
@@ -873,8 +1010,10 @@ The implementation is done when:
 - the manual GUI checklist has been completed and recorded;
 - the four grammars and all Appendix B cases have actual results recorded in `docs/TEST-REPORT.md`;
 - the reference counts, conflict cells, and outcomes in §§11.2–11.4 match actual results;
-- the user guide, test report, and interactive slide deck defined in §12 are complete; and
-- the build artifact is runnable and uses the specified dependencies and theme.
+- the user guide, test report, interactive slide deck, workflow poster, and license
+  defined in §12 are complete; and
+- the build artifact is runnable and uses the specified dependencies, fonts, icons,
+  and themes.
 
 ## 12. Deliverables and delivery constraints
 
@@ -897,27 +1036,42 @@ A short user guide at `docs/USER-GUIDE.md` (and a concise quick start in `README
 9. saving, loading, dirty prompts, and tab behavior;
 10. conflicts, blocked modes, and parse errors;
 11. the comparison summary; and
-12. running the automated tests and known limitations.
+12. running the automated tests and known limitations;
+13. the I-state naming and the LR(0)/CLR(1)/LALR(1) Item Sets views; and
+14. the appearance settings, bundled fonts/icons, light/dark switch, analysis
+    progress, and Parse step progress.
 
 The guide must describe the final UI accurately, including the names of the commands and phases.
 
 ### 12.3 Test report
 
-`docs/TEST-REPORT.md` MUST record the environment, build/test commands, automated-test results, the actual results for every Appendix B case compared with expected, the manual GUI checklist, and any known limitations. Expected/actual results are required by the assignment. The report is not produced by this specification session.
+`docs/TEST-REPORT.md` MUST record the environment, build/test commands,
+automated-test results, the actual results for every Appendix B case compared with
+expected, the manual GUI checklist, the appearance/font/theme verification, and any
+known limitations. Expected/actual results are required by the assignment. The report
+is not produced by this specification session.
 
 ### 12.4 Slide deck
 
-The future slide deck lives in `slides/` and is an **interactive, motion-based, vanilla HTML/CSS/JavaScript** presentation. It MUST:
+The slide deck lives in `slides/` and is an **interactive, motion-based, vanilla
+HTML/CSS/JavaScript** presentation. It MUST:
 
 - be a static local folder that runs offline from the file system, without a build step or server;
 - use no frameworks, no third-party JavaScript/CSS libraries, no CDNs, and no runtime network requests;
-- use locally installed fonts only (no web fonts or remote font services);
+- use locally bundled font assets (STIX Two Text and STIX Two Math) with their OFL
+  license, or locally installed fonts, and no web fonts or remote font services;
 - use an open-license icon set whose assets are downloaded at authoring time, vendored locally, and accompanied by the license/attribution; icons are assets, not libraries;
 - provide custom keyboard/click navigation and a 16:9 presentation layout;
 - use motion and stepwise reveals, and provide interactive demos using the verified precomputed data of Appendix A for the lookahead-propagation example, LR parser configurations, and CLR-state merging/reduce-reduce conflicts; it is not a second parser implementation;
 - include GUI screenshots as image assets;
 - typeset mathematical notation with local HTML/CSS/SVG rather than a third-party math library; and
 - maintain the required content and timing for a 15–20 minute presentation.
+
+The visual language MUST be academic paper/textbook style: serif STIX Two Text for
+prose and headings, STIX Two Math for mathematical text, a light paper background,
+and a muted pastel palette for diagrams and figures. The deck MUST include a link to
+the LALR(1) workflow poster of §12.7. The application's I-state naming and LALR(1)
+merge view MUST appear in the GUI walkthrough or application-design material.
 
 The deck MUST cover the assignment's presentation topics:
 
@@ -941,10 +1095,30 @@ At implementation completion the repository MUST contain:
 - `GLOSSARY.md` (the domain language);
 - `docs/adr/` with the architecture decision records;
 - `docs/USER-GUIDE.md`;
-- `docs/TEST-REPORT.md`; and
+- `docs/TEST-REPORT.md`;
+- `LICENSE` (MIT + NO CLAUDE, MITNC-1.0);
+- `docs/lalr-workflow.typ`, `docs/lalr-workflow.pdf`, `docs/lalr-workflow.md`,
+  the preview, and the vendored Typst package tree under `docs/lalr-workflow-vendor/`;
+- the bundled font and icon assets and their license notices under
+  `src/main/resources/`; and
 - `slides/` with the interactive deck and its local assets.
 
-`README.md` MUST contain a short quick start and links to the user guide and specification. The implementation must keep these documents in sync with the final commands and UI labels.
+`README.md` MUST contain a short quick start and links to the user guide,
+specification, workflow poster, and license. The implementation must keep these
+documents in sync with the final commands and UI labels.
+
+### 12.7 Workflow poster and license
+
+The repository MUST include a single-page, large-format, all-vector PDF workflow
+diagram generated from Typst source using the Fletcher diagram package. The diagram
+MUST show the program from grammar input through LALR(1) analysis to parse-tree
+generation, with the LALR(1) propagation path emphasized and canonical CLR(1) shown
+as a comparison/validation branch. The source, compiled PDF, regeneration notes,
+preview, and the pinned Typst package files required for offline regeneration MUST be
+present under `docs/`.
+
+The repository MUST also include `LICENSE` with the project's MIT + NO CLAUDE
+(MITNC-1.0) terms and the appropriate project copyright holder.
 
 ## 13. Out of scope and limitations
 
@@ -955,11 +1129,15 @@ The following are out of scope for the application and this specification:
 - parse-tree/AST building for semantic purposes beyond the required parse tree; semantic actions; type checking; code generation or interpretation;
 - lexical analysis, regular expressions, user-defined keywords, token patterns, or a lexer generator; tokens are supplied literally;
 - precedence/associativity declarations, conflict resolution, or automatic disambiguation; all conflicts are reported and block parsing;
-- computing LALR(1) by building canonical LR(1) states and merging them as the production method; propagation is required, and merged-CLR is only a test oracle;
-- exporting analysis results, tables, traces, or parse trees; only grammar and input text can be saved;
-- combined grammar-and-input files; project files; recent-file history; auto-save; persistence across restarts;
+- computing LALR(1) by building canonical LR(1) states and merging them as the
+  production method; propagation is required, and the merge grouping is used only for
+  display and as a test oracle;
+- exporting analysis results, tables, traces, or parse trees; only grammar/input
+  document files and local appearance preferences can be saved;
+- combined grammar-and-input files; project files; recent-file history; auto-save of
+  analysis results; persistence of analysis state across restarts;
 - a command-line interface, an in-app test runner, automated GUI tests, or auto-analysis/auto-simulation on load;
-- a theme toggle, dark theme, JavaFX, or any graph library (JGraphX and similar);
+- JavaFX or any graph library (JGraphX and similar);
 - a user-defined start-symbol declaration, grammar imports/includes, EBNF grouping or repetition operators, or multiple grammars in one file;
 - team scheduling and role assignment; and
 - producing source code, tests, the user guide, the test report, or the slide deck in the specification session.
@@ -975,8 +1153,12 @@ The following are out of scope for the application and this specification:
 - Canonical LR(1) construction can produce many more states than LR(0); no minimization or state-sharing optimization is required. Grammar (c) illustrates 22 CLR states against 12 LR(0) states.
 - The parse tree is available only after a successful parse. There is no partial tree for an error and no progressive tree build during playback.
 - The Compare phase is counts-only and does not compute accept/reject for the current input under all modes.
-- The application's UI is verified manually. Automated tests cover the headless core, not Swing rendering. The local system's installed fonts affect the appearance of the future slide deck; the deck must not depend on remote fonts.
-- The future slide deck's interactive demos use precomputed example data, not a full JavaScript parser implementation.
+- The application's UI is verified manually and with headless construction smoke
+  tests; Swing rendering and real X11 interaction are not automated in the Maven
+  suite. The application and slide deck bundle their fonts, so the local system's
+  installed fonts do not determine their appearance.
+- The slide deck's interactive demos use precomputed example data, not a full
+  JavaScript parser implementation.
 - The application's test environment is Linux with a JDK/Maven toolchain. Java/Swing portability is intended, but other operating systems and window managers are not explicitly tested.
 - The assignment's "General Rules" grammar-format document was not available during specification. The format in §4 is the agreed fallback and applies unless the course supplies a different one.
 
@@ -986,17 +1168,30 @@ The following are out of scope for the application and this specification:
 
 - [ADR-0001 — Java 21, Swing, and FlatLaf application stack](adr/0001-java-swing-flatlaf-stack.md) records the choice of Java 21 + Swing + FlatLaf + JLaTeXMath + custom canvases.
 - [ADR-0002 — Required CLR(1) comparison](adr/0002-required-clr-comparison.md) records why canonical LR(1) is required rather than "if available."
+- [ADR-0003 — Appearance, bundled fonts, and icon set](adr/0003-appearance-and-fonts.md)
+  records the issue-driven move to FlatLaf macOS light/dark themes, bundled
+  Inter/Geist Mono/STIX fonts, Lucide icons, settings, and progress indicators.
+- [ADR-0004 — Display-only LALR merge view and I-state names](adr/0004-lalr-merge-view.md)
+  records the presentation-only merge grouping and the separate numeric state
+  numbering still used by the tables and trace.
 
 ### 14.2 Glossary
 
-The normative domain vocabulary is in [GLOSSARY.md](../GLOSSARY.md). It covers grammar, input, LR-item, kernel, state-core, lookahead, propagation, parser-state/configuration, parse-trace, parse-tree, automaton, parser-action, parsing-table, parser classes, and conflict terms. The specification uses those terms with the glossary's meanings; where this document defines a display convention (for example `#` as a UI indicator), that convention is in addition to the glossary definition.
+The normative domain vocabulary is in [GLOSSARY.md](../GLOSSARY.md). It covers grammar, input, LR-item, kernel, state-core, lookahead, propagation, parser-state/configuration, parse-trace, parse-tree, automaton, parser-action, parsing-table, parser classes, conflict terms, I-state names, and LALR merge groups. The specification uses those terms with the glossary's meanings; where this document defines a display convention (for example `#` as a UI indicator), that convention is in addition to the glossary definition.
 
 ### 14.3 References
 
 - Group 9 assignment, [Compiler Design - Initial Requirements.pdf](<Compiler Design - Initial Requirements.pdf>).
 - Alfred V. Aho, Monica S. Lam, Ravi Sethi, and Jeffrey D. Ullman, *Compilers: Principles, Techniques, and Tools*, 2nd edition, §4.7 (LR parsing, SLR/LALR/CLR construction, lookahead propagation).
 - The JLaTeXMath project documentation for TeX rendering in Swing.
-- The FlatLaf documentation for the light theme and Swing integration.
+- The FlatLaf documentation for the macOS Light/Dark themes, typography, and Swing
+  integration; the FlatLaf extras documentation for `FlatSVGIcon`.
+- Lucide (https://lucide.dev) version 1.94.0, ISC License.
+- STIX Two Text and STIX Two Math (https://github.com/stipub/stixfonts), SIL Open Font
+  License 1.1.
+- Typst and Fletcher (https://typst.app/universe/package/fletcher) for the workflow
+  poster.
+- The project owner's GitHub issues #1–#7 in this repository.
 
 No design questions from the specification session remain open. Any future change to a decision in this document should be reflected in the relevant ADR and in the tests that depend on the reference data.
 

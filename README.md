@@ -2,7 +2,7 @@
 
 A desktop grammar-analysis workbench and interactive LR parser for the Group 9
 Compiler Design project. The application implements a hand-written grammar reader,
-LR(0) / canonical LR(1) / LALR(1) automation, SLR(1)/LALR(1)/CLR(1) parsing tables,
+LR(0) / canonical LR(1) / LALR(1) automata, SLR(1)/LALR(1)/CLR(1) parsing tables,
 conflict reporting, stack-parser trace playback, and a parse-tree view.
 
 ![The Grammar phase after analyzing sample A](docs/screenshots/02-sample-a-grammar.png)
@@ -26,6 +26,8 @@ network access at runtime. The test suite is headless.
   reporting hard errors, warnings, and source locations.
 - Builds the LR(0) automaton, the canonical LR(1) automaton, and LALR(1) kernel
   lookaheads by the dummy-lookahead propagation algorithm.
+- Shows a LALR(1) item-set view whose state names list the canonical CLR(1)
+  states that share each LR(0) core, alongside the LR(0) and CLR(1) views.
 - Builds SLR(1), LALR(1), and CLR(1) ACTION/GOTO tables, highlights conflict cells,
   and blocks simulation for conflicted tables.
 - Replays a complete stack-parser trace with step controls and shows the current
@@ -34,6 +36,9 @@ network access at runtime. The test suite is headless.
   zoom/pan canvas and an indented outline view.
 - Typesets productions, items, lookahead sets, graph labels, and tree labels with
   JLaTeXMath; the source editors stay plain text.
+- Uses bundled Inter, Geist Mono, and STIX Two Math fonts, Lucide icons, macOS
+  light/dark FlatLaf themes, analysis and replay progress, and a Settings dialog
+  for the three font families and sizes.
 
 ## Using the application
 
@@ -42,6 +47,14 @@ The vertical phases are `Grammar`, `FIRST`, `Item Sets`, `Lookaheads`, `Tables`,
 `Parse`, `Parse Tree`, and `Compare`. The bundled **Samples** menu loads grammars
 `A — LALR(1) not SLR(1)`, `B — LR(1) not LALR(1)`, `C — Expression grammar`, and
 `D — Epsilon grammar`, together with each sample's first valid input.
+
+The **Item Sets** phase has LR(0), CLR(1), and LALR(1) views. LALR state names
+such as `I_{1,9}` identify the canonical CLR states grouped by the shared LR(0)
+core; the CLR view also shows which LALR state each canonical state merges into.
+The **Settings** menu controls the interface, monospace, and LaTeX math fonts and
+sizes; the status-bar switch (or **Settings → Dark mode**) toggles the macOS light
+and dark themes. Analysis uses a status-bar progress bar, and the Parse phase has
+a step progress bar for replay.
 
 The full walkthrough is in [docs/USER-GUIDE.md](docs/USER-GUIDE.md). The normative
 description is [docs/SPEC.md](docs/SPEC.md).
@@ -62,12 +75,14 @@ GUI verification record.
 ## Repository layout
 
 ```text
-pom.xml                      Maven build, pinned FlatLaf/JLaTeXMath/JUnit versions
+pom.xml                      Maven build, pinned library versions
 src/main/java/lalr/core/     Headless grammar, analysis, tables, parser, trace, tree
 src/main/java/lalr/ui/       Swing/FlatLaf workbench, LaTeX renderer, custom canvases
+src/main/resources/fonts/    Bundled Inter, Geist Mono, and STIX Two Math fonts + OFL notices
+src/main/resources/icons/    Bundled Lucide SVG icons + ISC licence/attribution
 src/test/java/               JUnit 5 core and headless UI smoke tests
 samples/                     Four bundled grammars and the Appendix B inputs
-docs/                        SPEC, glossary, ADRs, user guide, test report, screenshots
+docs/                        SPEC, user guide, test report, ADRs, flowchart poster, screenshots
 slides/                      Offline interactive 15-slide presentation
 ```
 
@@ -78,11 +93,11 @@ mvn test
 mvn package
 ```
 
-The suite currently contains **26 tests**: 20 headless core tests covering the
+The suite currently contains **29 tests**: 21 headless core tests covering the
 grammar reader, automata, LALR propagation, tables, parser trace/tree, and conflict
-counts, plus 6 headless Swing smoke tests that construct the workbench and exercise
-samples A–D, blocked modes, invalid grammars, invalid input, and reserved-token
-handling.
+counts, plus 8 headless Swing tests that construct the workbench and exercise
+samples A–D, blocked modes, invalid grammars, invalid input, reserved-token handling,
+bundled fonts/icons, state-name notation, and math scaling.
 
 ## Documentation
 
@@ -91,24 +106,36 @@ handling.
 - [Test report](docs/TEST-REPORT.md)
 - [Glossary](GLOSSARY.md)
 - [Architecture decision records](docs/adr/)
+- [LALR(1) workflow poster](docs/lalr-workflow.pdf) — the single-page Typst/Fletcher
+  “infinite canvas” diagram from grammar to parse tree (preview:
+  [`docs/lalr-workflow-preview.png`](docs/lalr-workflow-preview.png); source and
+  regeneration notes are under `docs/lalr-workflow*`).
 - [Interactive slide deck](slides/index.html) — open `slides/index.html` directly;
   it is static, local, and offline.
 
 ## License
 
 This project is released under the **MIT + NO CLAUDE License (MITNC-1.0)**. See
-[`LICENSE`](LICENSE) for the full terms.
+[`LICENSE`](LICENSE) for the full terms. The license is also packaged in the shaded
+application JAR as `LICENSE`.
 
 ## Dependencies and licenses
 
 | Dependency | Version | Use | License |
 |---|---|---|---|
-| `com.formdev:flatlaf` | 3.8 | Swing look and feel | Apache License 2.0 |
+| `com.formdev:flatlaf` | 3.8 | Swing look and feel; macOS light/dark | Apache License 2.0 |
+| `com.formdev:flatlaf-extras` | 3.8 | SVG `FlatSVGIcon` rendering | Apache License 2.0 |
+| `com.github.weisj:jsvg` | 2.2.0 | Transitive SVG renderer for FlatLaf extras | MIT |
 | `org.scilab.forge:jlatexmath` | 1.0.7 | LaTeX-typeset labels | GPLv2 with Classpath Exception |
 | `org.junit.jupiter:junit-jupiter` | 5.14.5 | Tests only | EPL 2.0 |
-| Lucide icons | 1.94.0 | Slide-deck icon assets | ISC |
+| Bundled fonts | Inter 4.1, Geist Mono 1.10.0, STIX Two Math | Interface, monospace, and math typography | SIL Open Font License 1.1 |
+| Lucide icons | 1.94.0 | Application and slide-deck icon assets | ISC |
 
-The slide deck's vendored icon license is at
-[`slides/assets/icons/LICENSE`](slides/assets/icons/LICENSE), with attribution in
-[`slides/assets/icons/NOTICE.md`](slides/assets/icons/NOTICE.md). Dependency JARs and
-their notices are included in the shaded application JAR.
+Application font licenses and notices are in
+[`src/main/resources/fonts/licenses/`](src/main/resources/fonts/licenses/) and
+[`src/main/resources/fonts/NOTICE.md`](src/main/resources/fonts/NOTICE.md). Application
+icon licensing and attribution are in
+[`src/main/resources/icons/lucide/`](src/main/resources/icons/lucide/). The slide deck
+vendors its own copies under [`slides/assets/`](slides/assets/) with the same
+open-license notices. Dependency JARs and their notices are included in the shaded
+application JAR.

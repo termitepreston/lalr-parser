@@ -5,3 +5,8 @@ We build the application in Java 21 with Swing and the FlatLaf 3.8 light look-an
 **Considered Options:** C# with Avalonia (or Windows-only WinForms/WPF), and Java with JavaFX. Avalonia/WPF introduce a separate C# toolchain and cross-platform GUI dependency; JavaFX adds a second UI toolkit and complicates the custom canvas integration. Swing with FlatLaf was chosen for the available environment and the direct control over the item-set, DFA, and parse-tree canvases.
 
 **Consequences:** The application is a desktop Java/Swing program; there is no web UI or CLI, no theme toggle, and the custom canvases are responsible for their own drawing, zooming, and LaTeX-label rendering.
+
+The "no theme toggle" and light-only consequences were later revised by
+[ADR-0003](0003-appearance-and-fonts.md) in response to GitHub issues #4 and #7.
+The Java 21 + Swing + FlatLaf + JLaTeXMath + custom-canvas stack itself remains in
+effect.

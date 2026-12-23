@@ -56,6 +56,13 @@ An **LR(0) item** whose dot is not at the left end of the right-hand side, toget
 The set of **LR(0) items** obtained from a **parser state** by deleting all lookaheads.
 _Avoid_: kernel (the kernel is the set of kernel items, not the LR(0) skeleton)
 
+**I-state name**:
+The display label `I_n` for an LR(0) or canonical LR(1) state. A LALR(1) state that
+groups several canonical states is written with their indices, for example
+`I_{1,9}`. The `I` notation is presentation only; **parsing tables** and the parse
+trace retain numeric state indices.
+_Avoid_: using `I` state names as table indices.
+
 **Parser state**:
 A set of LR items reached after reading a prefix of a right-sentential form; the states and their labeled transitions form the LR automaton.
 _Avoid_: node; configuration (a configuration is the stack plus remaining input)
@@ -115,6 +122,10 @@ An LR parser built from the canonical collection of LR(1) items; its **parser st
 
 **LALR(1) parser**:
 An LR parser whose **parser states** have the same **state cores** as the LR(0) automaton and whose reduce actions use lookahead sets computed by propagation.
+
+**LALR merge group**:
+The set of canonical LR(1) states that share an LR(0) **state core** and therefore correspond to one LALR(1) state. The grouping is used for display and as a test oracle; LALR(1) lookaheads are still computed by propagation.
+_Avoid_: merged lookahead computation.
 
 **Conflict**:
 A **parser state** and **lookahead** for which two actions are possible; either a **shift/reduce conflict** or a **reduce/reduce conflict**.

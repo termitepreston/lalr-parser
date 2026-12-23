@@ -3,8 +3,12 @@
 **Group 9**  
 The application is a single-window Swing workbench for editing a grammar, running
 SLR(1)/LALR(1)/CLR(1) analyses, replaying the stack parser, and inspecting the parse
-tree. It uses FlatLaf's light theme and JLaTeXMath. The batch and interactive
-reference data are described in [SPEC.md](SPEC.md).
+tree. It uses FlatLaf's macOS light and dark themes, JLaTeXMath, and bundled fonts and
+icons. The batch and interactive reference data are described in [SPEC.md](SPEC.md).
+The typography uses bundled
+Inter (interface), Geist Mono (editors), and STIX Two Math (formulas); the UI icon
+set is Lucide. A single-page workflow diagram is available as
+[lalr-workflow.pdf](lalr-workflow.pdf).
 
 ## 1. Building and launching
 
@@ -26,7 +30,7 @@ window title is **“LALR(1) Parser — Group 9”**.
 
 ## 2. Window layout
 
-At the top are the menu bar (`File`, `Samples`, `Help`) and a row of horizontal
+At the top are the menu bar (`File`, `Samples`, `Settings`, `Help`) and a row of horizontal
 **analysis tabs**. The initial application opens with one blank `Untitled` analysis
 tab. Each analysis tab is independent: grammar, input, selected parser mode, results,
 trace, and tree are kept per tab.
@@ -44,16 +48,38 @@ order:
 8. **Compare**
 
 The active phase occupies the rest of the tab. A status bar at the bottom reports
-the most recent operation or parse result. The tab title is the grammar file's name,
-or `Untitled`, plus `*` while either buffer is unsaved. Because sample grammars are
-loaded from the bundled resources rather than a file, a sample tab normally shows
-`Untitled *`.
+the most recent operation or parse result, shows an indeterminate bar while Analyze
+is running, and has a theme toggle at its right edge. Each analysis and phase tab has
+an icon. The tab title is the grammar file's name, or `Untitled`, plus `*` while
+either buffer is unsaved. Because sample grammars are loaded from the bundled
+resources rather than a file, a sample tab normally shows `Untitled *`.
 
 Until a successful **Analyze** has computed results for the current grammar, result
 phases show placeholders such as “Analyze the grammar to populate this phase”; the
 Parse Tree phase shows “Run a successful parse to build the parse tree.” The Parse
 Tree phase remains visible as a tab; its tree appears only when the replay reaches
 `accept`.
+
+### 2.1 Appearance, fonts, and settings
+
+The **Settings** menu contains:
+
+- **Fonts…** — opens a dialog with family and point-size selectors for the interface,
+  monospace, and LaTeX math text, plus a preview. **Apply** updates the whole window
+  immediately, **Cancel** discards, and **Defaults** restores the bundled choices
+  before applying. The math-size setting scales all LaTeX output, including DFA and
+  parse-tree labels; the interface size scales standard UI text and titles.
+- **Reset fonts to defaults** — restores the bundled families and sizes immediately.
+- **Dark mode** — toggles the same macOS Light / macOS Dark theme as the status-bar
+  switch at the lower right.
+
+The default typesetting is **Inter** for the interface, **Geist Mono** for the
+grammar/input editors and other monospaced text, and **STIX Two Math** for formulas.
+All three families are packaged with the application, so no system font installation
+is required. The application defaults to the macOS Light theme. The theme switch
+repaints the DFA and parse-tree canvases, LaTeX labels,
+tables, trace, and status colours. Appearance choices are local UI preferences; they
+do not change the grammar, input, analysis results, trace, or tree.
 
 ## 3. Entering a grammar
 
@@ -125,22 +151,34 @@ reference order. A nullable nonterminal includes `ε`. The sets are typeset.
 
 ### 4.2 Item Sets
 
-The **View** selector switches between **LR(0) kernels** and **CLR(1) items**.
+The **View** selector switches between **LR(0) kernels**, **CLR(1) items**, and
+**LALR(1) items**.
 
-- **LR(0) kernels** — the left list shows each state number, its kernel items, and
-  its outgoing transitions. **Show closure** expands each row to the full LR(0)
-  closure. The **Selected state** pane always shows the complete item set and its
-  transitions.
-- **CLR(1) items** — the left list shows the full LR(1) item sets. Graph nodes show
-  a compact core summary.
+- **LR(0) kernels** — the left list shows each state's `I_n` name, its kernel items,
+  and its outgoing transitions. **Show closure** expands each row to the full LR(0)
+  closure. The **Selected state** pane always shows the complete item set, its
+  transitions, and the corresponding LALR(1) state name.
+- **CLR(1) items** — the left list shows the canonical `I_n` names and full LR(1)
+  item sets. For a canonical state that is part of a merged group, the row and the
+  detail add **Merges into LALR(1) state I_{a,b}**. Graph nodes show the canonical
+  name and a compact core summary.
+- **LALR(1) items** — each row is one LR(0) state. Its name lists the canonical
+  LR(1) states that share its LR(0) core, for example `I_{1,9}`. Rows show the
+  propagation-final lookahead sets; **Show closure** expands the kernel rows to the
+  full LALR(1) item set. The detail says **Merged from CLR(1) states I1, I9** and
+  shows the complete set. Graph nodes use the merged names.
 
-Both views have a custom layered DFA canvas. Mouse-wheel zoom is centered on the
+All three views have a custom layered DFA canvas. Mouse-wheel zoom is centered on the
 pointer; drag on the canvas to pan. **Fit** centers and scales the graph, **Reset**
 returns to the untransformed placement, and **Zoom In**/**Zoom Out** change the
 scale. Clicking a graph node selects the corresponding state list row and updates
-the detail pane; selecting a row highlights its node. Nodes show state numbers and
-kernel/core items; transitions are labelled with grammar symbols. The state list
+the detail pane; selecting a row highlights its node. Nodes show the I-state names
+and kernel/core items; transitions are labelled with grammar symbols. The state list
 and detail pane use LaTeX-typeset items.
+
+The I-state naming and the CLR-to-LALR constituent list are presentation features.
+LALR(1) lookaheads are still computed by propagation, not by merging canonical
+states; the Tables and Parse phases keep numeric state indices.
 
 ### 4.3 Lookaheads
 
@@ -212,6 +250,8 @@ it also shows the GOTO lookup that produces the next state.
 ### 5.2 Controls and keyboard
 
 The replay starts paused at step 0:
+
+A thin **Step X of Y** progress bar above the trace advances with the current row.
 
 - **Next** applies the current row's action and advances; **Previous** moves back
   without recomputing the parser.
@@ -304,6 +344,8 @@ buffers have been saved.
 
 Analysis results, selected modes, traces, and trees are in memory only. They are not
 restored across restarts, and there is no export of results, tables, or trees.
+Appearance choices are separate local UI preferences and do not change this
+analysis state.
 
 ## 8. Conflicts, blocking, and limitations
 
@@ -313,15 +355,17 @@ restored across restarts, and there is no export of results, tables, or trees.
   or tree is produced for that mode. There is no conflict resolution or
   precedence/associativity declaration.
 - The SLR(1) and LALR(1) state counts equal the LR(0) state count. LALR(1) is built
-  from propagation-final lookaheads, not by merging canonical states.
+  from propagation-final lookaheads, not by merging canonical states. The LALR(1)
+  Item Sets view displays the equivalent canonical-state grouping for explanation;
+  it does not change the production computation.
 - The grammar language is deliberately small: one line per production, no start
   declaration, no EBNF grouping/repetition, no imports, and no escape sequences in
   quoted terminals. `$` and `#` are reserved.
 - The parse tree is produced only after accept; there are no semantic actions, type
   checking, code generation, or partial trees.
 - The Compare phase is counts-only; it does not re-run the current input.
-- There is no in-app test runner, result export, combined grammar/input file, theme
-  toggle, or CLI.
+- There is no in-app test runner, result export, combined grammar/input file, or CLI.
+  Theme and font settings are presentation preferences, not analysis results.
 
 ## 9. Running the tests
 
@@ -329,7 +373,8 @@ restored across restarts, and there is no export of results, tables, or trees.
 mvn test
 ```
 
-The suite contains 26 JUnit tests for the headless core and the Swing construction
-smoke paths. It is headless and does not require a display. The full environment,
+The suite contains 29 JUnit tests: 21 for the headless core and 8 headless Swing
+smoke/feature tests, including bundled-font/icon packaging, I-state naming, and
+math-size checks. It is headless and does not require a display. The full environment,
 per-class results, the 26-case expected/actual matrix, and the GUI verification
 record are in [TEST-REPORT.md](TEST-REPORT.md).
