@@ -19,6 +19,7 @@ typst compile --package-path docs/lalr-workflow-vendor \
   docs/lalr-workflow.typ docs/lalr-workflow.pdf
 ```
 
-The STIX Two fonts are **not** vendored here; they must be installed locally
-(see `docs/lalr-workflow.md`). If Typst cannot find them automatically, add
-`--font-path ~/.local/share/fonts/stix2/static_otf`.
+Fonts are **not** vendored in this package tree: STIX Two is bundled for the slide
+deck under `slides/assets/fonts/` and Geist Mono is read from
+`src/main/resources/fonts/`. The compile command must pass both font paths; see
+`docs/lalr-workflow.md`.
