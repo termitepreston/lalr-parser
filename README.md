@@ -82,8 +82,8 @@ src/main/resources/fonts/    Bundled Inter, Geist Mono, and STIX Two Math fonts 
 src/main/resources/icons/    Bundled Lucide SVG icons + ISC licence/attribution
 src/test/java/               JUnit 5 core and headless UI smoke tests
 samples/                     Four bundled grammars and the Appendix B inputs
-docs/                        SPEC, user guide, test report, ADRs, flowchart poster, screenshots
-slides/                      Offline interactive 15-slide presentation
+docs/                        SPEC, user guide, test report, ADRs, implementation poster, screenshots
+slides/                      Offline interactive implementation presentation
 ```
 
 ## Tests and build verification
@@ -106,8 +106,8 @@ bundled fonts/icons, state-name notation, and math scaling.
 - [Test report](docs/TEST-REPORT.md)
 - [Glossary](GLOSSARY.md)
 - [Architecture decision records](docs/adr/)
-- [LALR(1) workflow poster](docs/lalr-workflow.pdf) — the single-page Typst/Fletcher
-  “infinite canvas” diagram from grammar to parse tree (preview:
+- [LALR(1) workflow poster](docs/lalr-workflow.pdf) — the developer-level Typst/Fletcher
+  data-flow map from user input through the Java core to the parse tree (preview:
   [`docs/lalr-workflow-preview.png`](docs/lalr-workflow-preview.png); source and
   regeneration notes are under `docs/lalr-workflow*`).
 - [Interactive slide deck](slides/index.html) — open `slides/index.html` directly;

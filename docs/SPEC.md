@@ -1,10 +1,10 @@
 # Group 9 — LALR(1) Parser: Software Specification
 
-**Version:** 1.1  
+**Version:** 1.2  
 **Date:** 2026-12-23  
-**Status:** Approved for implementation; incorporates the issue-driven amendments for issues #1–#7
+**Status:** Approved for implementation; incorporates the issue-driven amendments for issues #1–#8
 
-**Requirement source:** [Compiler Design - Initial Requirements.pdf](<Compiler Design - Initial Requirements.pdf>), plus the project owner's GitHub issues #1–#7 (2026-12-23)
+**Requirement source:** [Compiler Design - Initial Requirements.pdf](<Compiler Design - Initial Requirements.pdf>), plus the project owner's GitHub issues #1–#8 (2026-12-23)
 
 **Companion documents:** [GLOSSARY.md](../GLOSSARY.md), [ADR-0001](adr/0001-java-swing-flatlaf-stack.md), [ADR-0002](adr/0002-required-clr-comparison.md), [ADR-0003](adr/0003-appearance-and-fonts.md), [ADR-0004](adr/0004-lalr-merge-view.md)
 
@@ -62,8 +62,9 @@ The specification covers:
 - file and editor behavior;
 - the architecture, dependencies, and non-functional requirements;
 - automated and manual verification;
-- the remaining assignment deliverables: user guide, test report, interactive slide
-  deck, the Typst/Fletcher workflow poster, and the project license; and
+- the remaining assignment deliverables: user guide, test report, an
+  implementation-focused interactive slide deck, the developer-level
+  Typst/Fletcher workflow poster, and the project license; and
 - the explicit exclusions and limitations.
 
 ### 1.3 Precedence and interpretation
@@ -881,9 +882,9 @@ The package root SHOULD be `lalr`, with `lalr.core` and `lalr.ui` subpackages. E
 - License notices shipped with the dependencies MUST be preserved. The application's
   bundled font and Lucide icon licenses/attribution MUST be present in the repository
   and packaged with the application; the project's LICENSE MUST also be packaged.
-  The slide deck's vendored icon set and bundled
-  STIX fonts are local assets, not JavaScript libraries, and must carry their open
-  licenses and attribution with the deck.
+  The slide deck's vendored icon set and bundled STIX and Geist Mono fonts are local
+  assets, not JavaScript libraries, and must carry their open licenses and
+  attribution with the deck.
 
 ### 9.4 Background work and thread safety
 
@@ -1054,24 +1055,49 @@ is not produced by this specification session.
 ### 12.4 Slide deck
 
 The slide deck lives in `slides/` and is an **interactive, motion-based, vanilla
-HTML/CSS/JavaScript** presentation. It MUST:
+HTML/CSS/JavaScript** implementation presentation for a developer audience. It
+MUST:
 
 - be a static local folder that runs offline from the file system, without a build step or server;
 - use no frameworks, no third-party JavaScript/CSS libraries, no CDNs, and no runtime network requests;
-- use locally bundled font assets (STIX Two Text and STIX Two Math) with their OFL
-  license, or locally installed fonts, and no web fonts or remote font services;
-- use an open-license icon set whose assets are downloaded at authoring time, vendored locally, and accompanied by the license/attribution; icons are assets, not libraries;
+- use locally bundled font assets: STIX Two Text and STIX Two Math for prose and
+  mathematical text, and Geist Mono for pseudo-code and Java identifiers, all with
+  their OFL license; no web fonts or remote font services;
+- if icons are used, use an open-license icon set whose assets are vendored locally
+  with the license/attribution; icons are assets, not libraries;
 - provide custom keyboard/click navigation and a 16:9 presentation layout;
-- use motion and stepwise reveals, and provide interactive demos using the verified precomputed data of Appendix A for the lookahead-propagation example, LR parser configurations, and CLR-state merging/reduce-reduce conflicts; it is not a second parser implementation;
+- use motion for algorithmic explanation rather than decoration, with pseudo code
+  and stepwise animations for the lookahead-propagation algorithm and at least one
+  other core algorithm; provide interactive demos using the verified precomputed data
+  of Appendix A for the lookahead-propagation example, LR parser configurations, and
+  CLR-state merging/reduce-reduce conflicts; it is not a second parser
+  implementation;
 - include GUI screenshots as image assets;
 - typeset mathematical notation with local HTML/CSS/SVG rather than a third-party math library; and
 - maintain the required content and timing for a 15–20 minute presentation.
 
-The visual language MUST be academic paper/textbook style: serif STIX Two Text for
-prose and headings, STIX Two Math for mathematical text, a light paper background,
-and a muted pastel palette for diagrams and figures. The deck MUST include a link to
-the LALR(1) workflow poster of §12.7. The application's I-state naming and LALR(1)
-merge view MUST appear in the GUI walkthrough or application-design material.
+The deck MUST be an implementation talk for developers, not a conceptual overview
+alone. Its narrative MUST follow the implementation from user input to the displayed
+parse tree. It MUST use the actual Java classes, methods, fields and data structures,
+and it MUST explain the key algorithms with pseudo code and animated execution
+(the LALR lookahead propagation algorithm is required). The prose MUST be formal
+technical exposition in the register of a professor's lecture; promotional,
+conversational, and generic "AI-style" phrasing is not acceptable.
+
+The visual language MUST be a white, minimalist Beamer-like presentation: white slide
+background, dark text, thin rules, and a clear type hierarchy. Colored slide
+backgrounds, paper textures, decorative title art, gradients, glows, shadows, and
+colored title bands are not acceptable. All rectangular containers, controls,
+screenshot frames, and rectangular diagram boxes MUST have sharp corners (no rounded
+corners); circles may remain circular. The muted pastel palette is reserved for
+diagrams and algorithm visualizations. STIX Two Text and STIX Two Math MUST remain
+the prose/math typography, and Geist Mono MUST be used for pseudo-code and Java
+identifiers. Text MUST be legible at 1600×900 and 1366×768; the deck MUST avoid tiny
+labels and dense paragraphs.
+
+The deck MUST include a link to the developer workflow poster of §12.7. The
+application's I-state naming and LALR(1) merge view MUST appear in the GUI walkthrough
+or application-design material.
 
 The deck MUST cover the assignment's presentation topics:
 
@@ -1079,9 +1105,18 @@ The deck MUST cover the assignment's presentation topics:
 2. lookahead propagation, including the worked spontaneous/propagated example for grammar (a);
 3. why merging canonical states can create reduce/reduce conflicts, using grammar (b);
 4. the use of LALR in parser generators such as Yacc and Bison;
-5. the application design, GUI screenshots, test results, and limitations.
+5. the application design, GUI screenshots, test results, and limitations; and
+6. the implementation's data flow, data structures, and key algorithms at the Java
+   function level.
 
-A suitable slide sequence is: title/team; LALR concept and comparison; grammar (a) LR(0) automaton; lookahead propagation worked example; LALR vs SLR conflict; grammar (b) CLR/LALR merge and reduce/reduce conflict; Yacc/Bison; app design and UI screenshots; live-demo cue and interactive parser walkthrough; test results; limitations; conclusion/Q&A. The deck does not replace the live demo; it should cue the presenter to demonstrate the actual application.
+A suitable slide sequence is: title/team; data flow from UI input through
+GrammarReader, Analyzer, tables, parser, and tree; GrammarReader internals; FIRST and
+FOLLOW; LR(0) closure/GOTO; LALR lookahead propagation with pseudo code and worked
+animation; CLR(1) and the display-only merge map with conflict explanation; table
+construction; parser loop and tree construction; UI event/render flow and screenshots;
+verification; Yacc/Bison context; limitations; conclusion/Q&A. The deck does not
+replace the live demo; it should cue the presenter to demonstrate the actual
+application.
 
 ### 12.5 Presentation, team, and deadline
 
@@ -1109,13 +1144,25 @@ documents in sync with the final commands and UI labels.
 
 ### 12.7 Workflow poster and license
 
-The repository MUST include a single-page, large-format, all-vector PDF workflow
-diagram generated from Typst source using the Fletcher diagram package. The diagram
-MUST show the program from grammar input through LALR(1) analysis to parse-tree
-generation, with the LALR(1) propagation path emphasized and canonical CLR(1) shown
-as a comparison/validation branch. The source, compiled PDF, regeneration notes,
-preview, and the pinned Typst package files required for offline regeneration MUST be
-present under `docs/`.
+The repository MUST include a single-page, large-format, all-vector PDF
+implementation diagram generated from Typst source using the Fletcher diagram
+package. It is a developer reference, not a conceptual poster of LR parsing. It
+MUST show data-flow dependencies from the user's inputs (grammar text/file/sample,
+input-string text/file/sample case, parser-mode selection, Analyze and Simulate
+actions) through the actual Java UI and core classes to the final parse tree
+displayed by the parse-tree canvas. Nodes and arrows MUST identify the real Java
+classes, method names and data types, and the key algorithm internals MUST be shown
+with pseudo code or code-like blocks. The LALR(1) lookahead-propagation path is the
+primary emphasized path; canonical CLR(1), the display-only merge map, SLR/LALR/CLR
+table construction, the parser loop, trace/tree construction, and UI render paths
+MUST also be represented. The source, compiled PDF, regeneration notes, preview, and
+the pinned Typst package files required for offline regeneration MUST be present
+under `docs/`.
+
+The poster MUST use STIX Two Text and STIX Two Math for prose and mathematical text
+and Geist Mono for Java identifiers and pseudo code, with the bundled OFL fonts.
+The page MAY be enlarged to accommodate the function-level detail; it MUST remain a
+single all-vector page intended for pan and zoom.
 
 The repository MUST also include `LICENSE` with the project's MIT + NO CLAUDE
 (MITNC-1.0) terms and the appropriate project copyright holder.

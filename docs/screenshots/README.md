@@ -27,5 +27,6 @@ actual application; the screenshots were taken from the running window.
 | `15-dark-lalr-merge.png` | Dark theme: LALR(1) merge view and dark DFA canvas |
 | `16-dark-parse-tree.png` | Dark theme: graphical parse tree |
 
-The slide deck uses the Grammar, Item Sets, Tables, and Parse captures from this
-folder (copied into `slides/assets/screenshots/`).
+The slide deck uses the Grammar, Item Sets, Tables, and Parse captures in its gallery
+and the accepted parse-tree capture on the UI event/render-flow slide (copied into
+`slides/assets/screenshots/`).
