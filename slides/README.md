@@ -5,6 +5,11 @@ It is a static local folder: **open `slides/index.html` directly in a modern bro
 (double-click it or use `file:///…/slides/index.html`). There is no build step, no
 server, no framework, and no runtime network request.
 
+The visual language is an academic paper / textbook style: warm paper, ink text,
+thin rules, serif titles and body copy, and muted dusty-blue, sage, lavender and
+peach fills for diagrams and figures. STIX Two Text and STIX Two Math are bundled
+locally (see [Typography and fonts](#typography-and-fonts)).
+
 The deck is planned for **15–20 minutes**. The built-in timing hints total
 approximately **18:45**, including the 2:15 live-demo segment on slide 12;
 individual questions follow afterwards.
@@ -26,12 +31,16 @@ does not contain a second parser implementation.
 | Path | Purpose |
 |---|---|
 | `index.html` | All 15 slides, chrome, overlays, and an inline SVG icon sprite. |
-| `styles.css` | Local CSS theme, 16:9 layout, transitions, reveal system, demo styling. |
+| `styles.css` | Local CSS: 16:9 layout, academic-paper theme, STIX `@font-face` rules, transitions, reveal system, demo styling. |
 | `deck.js` | Navigation, overview/help, keyboard/click handling, and the interactive demos. |
 | `data.js` | Precomputed propagation, trace, merge, and Appendix B reference data. |
+| `assets/fonts/` | Bundled STIX Two Text and STIX Two Math OTF files, plus `OFL.txt` and `NOTICE.md`. |
 | `assets/icons/` | Vendored Lucide SVG icons (unused in the inline sprite are kept) plus `LICENSE` and `NOTICE.md`. |
 | `assets/screenshots/` | Real PNG captures from the running application for the GUI walkthrough. |
 | `README.md` | This guide. |
+
+The full LALR(1) workflow poster is at
+[`docs/lalr-workflow.pdf`](../docs/lalr-workflow.pdf); the help overlay links to it.
 
 ## Keyboard controls
 
@@ -102,17 +111,19 @@ Motion respects `prefers-reduced-motion`.
 ## GUI screenshots
 
 The gallery on slide 11 uses four real captures of the running application, copied
-from `docs/screenshots/` (which is left untouched):
+from `docs/screenshots/`:
 
 | File in `assets/screenshots/` | Source in `docs/screenshots/` | Phase shown |
 |---|---|---|
 | `lalr-ui-grammar.png` | `02-sample-a-grammar.png` | Grammar: sample (a), diagnostics, augmented grammar |
-| `lalr-ui-lookaheads.png` | `06-sample-a-lookaheads.png` | Lookaheads: propagation table and final kernel sets |
+| `lalr-ui-itemsets.png` | `05b-sample-a-lalr-merge.png` | Item Sets: LALR(1) merge view with I1,9 and canonical constituents |
 | `lalr-ui-tables.png` | `12-sample-b-tables-lalr-conflicts.png` | Tables: grammar (b) LALR(1) with the two conflicts |
 | `lalr-ui-parse.png` | `09-sample-a-parse-reduce.png` | Parse: trace for `id = id` at a reduce step |
 
 All four are 1360×900 captures. Slide 11's header describes them as captures from the
-running application, and the "Grammar" tab is the default gallery view.
+running application, and the "Grammar" tab is the default gallery view. The
+filenames are stable so the lead can replace them later without changing the
+gallery markup.
 
 If you capture updated screenshots later:
 
@@ -125,11 +136,56 @@ If you capture updated screenshots later:
    `object-fit: contain`, so other ratios are displayed without cropping but with
    extra margin.
 
-Other captures in `docs/screenshots/` (startup, FIRST, LR(0) and CLR automata, other
+Other captures in `docs/screenshots/` (startup, FIRST, LR(0)/CLR(1) item sets,
+light/dark themes, other
 tables, accepted parse, parse tree, compare, and the blocked grammar (b) parse) are
 available if you want to add more images to the deck later.
 
-## Icons and fonts
+## Typography and fonts
+
+### Academic-paper theme
+
+The deck deliberately avoids dark/neon styling:
+
+- warm paper background (`#f4efe4`), ink text (`#24211c`), and thin paper rules;
+- restrained pastel fills for figures, cards, charts, and demo states: dusty blue,
+  sage, lavender, peach, rose, and butter;
+- flat surfaces with no decorative gradients, gradients-as-text, glows, or
+  backdrop blurs;
+- serif titles, body copy, labels, and tables; math typeset in STIX Two Math;
+- slide transitions and stepwise reveals remain, while purely decorative pulses
+  and floating motions are removed.
+
+The theme is defined in the final “ACADEMIC PAPER THEME” block of `styles.css`,
+layered after the layout and interaction rules. The existing measurement/ordering
+of the 15 slides is retained.
+
+### Bundled STIX fonts
+
+The following official STIX Two files are copied unmodified from the local STIX
+Two static OTF distribution into [`assets/fonts/`](assets/fonts/):
+
+- `STIXTwoText-Regular.otf`, `STIXTwoText-Italic.otf`
+- `STIXTwoText-SemiBold.otf`, `STIXTwoText-SemiBoldItalic.otf`
+- `STIXTwoText-Bold.otf`, `STIXTwoText-BoldItalic.otf`
+- `STIXTwoMath-Regular.otf`
+
+They are declared with local `@font-face` rules at the top of `styles.css`, so the
+deck works from `file://` with **no font CDN or runtime network request**. STIX Two
+Text is the primary face for titles, body copy, labels, tables, and UI chrome;
+STIX Two Math is used for grammar items, lookahead sets, formulas, traces, and
+other mathematical notation. Nonterminals are set in italic STIX Two Text.
+Displayed code listings and the parse-tree outline use a local system monospace
+stack for alignment; that stack is not bundled and does not require a network.
+
+STIX Two was created by the STIX Fonts Project Authors (https://github.com/stipub/stixfonts);
+STIX Fonts™ is a trademark of The Institute of Electrical and Electronics
+Engineers, Inc. The fonts are licensed under the **SIL Open Font License,
+Version 1.1**. The full license and attribution are in
+[`assets/fonts/OFL.txt`](assets/fonts/OFL.txt) and
+[`assets/fonts/NOTICE.md`](assets/fonts/NOTICE.md).
+
+### Icons
 
 - Icons are **Lucide 1.94.0**, downloaded at authoring time from
   `lucide-static@1.94.0/icons/`. They are vendored in `assets/icons/`; the license is
@@ -138,10 +194,6 @@ available if you want to add more images to the deck later.
   with the Feather-derived icons covered by the MIT notice in the same license file.
 - The icons used at runtime are inline SVG `<symbol>` copies embedded in
   `index.html`; there are no icon CDN links or network requests.
-- No `@font-face`, web fonts, Google Fonts, or remote font services are used. The
-  deck uses a system sans stack (`Avenir Next`, `Segoe UI`, `Helvetica Neue`,
-  `Noto Sans`, Arial) and a system monospace stack. The local system's fonts affect
-  the exact rendering.
 - Grammar rules and items are rendered as local HTML/CSS and inline SVG text; there
   is no MathJax or other math library.
 
@@ -180,11 +232,13 @@ To edit slides:
 - Runs offline from `file://`; uses only `index.html`, `styles.css`, `data.js`,
   `deck.js`, the local icon files, and the local screenshot files. There are no
   requests to external origins.
-- Tested in a modern Chromium engine at 1600×900, including keyboard navigation,
-  propagation steps, the CLR/LALR toggle, trace playback and accept/tree reveal,
-  results filters, the screenshot gallery, overview/help overlays, and deep links.
-  The markup is standard and should work in current Firefox and Safari as well; the
-  stage scale is computed from `window.innerWidth`/`innerHeight`.
+- Tested in a modern Chromium engine at 1600×900 and 1366×768: all 15 slides,
+  local STIX font loading, keyboard navigation, propagation steps, the CLR/LALR
+  toggle, trace playback and accept/tree reveal, results filters, the screenshot
+  gallery, overview/help overlays, and deep links. No console errors and no
+  non-file requests were observed. The markup is standard and should work in
+  current Firefox and Safari as well; the stage scale is computed from
+  `window.innerWidth`/`innerHeight`.
 - The deck's interactive features need JavaScript (the `<noscript>` note says so).
 - This deck was authored for review; it is intentionally left uncommitted for the
   lead to review and commit.

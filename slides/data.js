@@ -218,11 +218,11 @@
         "Type or open BNF, press Analyze, and read the diagnostics beside the numbered augmented grammar.",
       file: "assets/screenshots/lalr-ui-grammar.png"
     },
-    lookaheads: {
-      label: "Lookaheads",
+    itemsets: {
+      label: "Item Sets",
       caption:
-        "Propagation edges carry spontaneous lookaheads and the # indicator; final sets contain only terminals and $.",
-      file: "assets/screenshots/lalr-ui-lookaheads.png"
+        "The LALR(1) view names each merged state by its canonical constituents, for example I1,9, and shows the propagation-final lookaheads.",
+      file: "assets/screenshots/lalr-ui-itemsets.png"
     },
     tables: {
       label: "Tables",
