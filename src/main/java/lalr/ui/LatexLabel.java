@@ -37,6 +37,10 @@ public final class LatexLabel extends JLabel {
         render();
     }
 
+    public void refresh() {
+        render();
+    }
+
     @Override
     public void setForeground(Color foreground) {
         super.setForeground(foreground);

@@ -20,6 +20,10 @@ import lalr.core.parse.ParseTree;
 
 public final class Latex {
     public static final float DEFAULT_SIZE = 15f;
+    public static final String DEFAULT_MATH_FONT = "STIX Two Math";
+
+    private static float mathScale = 1f;
+    private static String mathFontFamily = DEFAULT_MATH_FONT;
 
     private Latex() {
     }
@@ -31,7 +35,8 @@ public final class Latex {
     public static TeXIcon icon(String tex, float size, Color foreground) {
         try {
             TeXFormula formula = new TeXFormula(tex);
-            TeXIcon icon = formula.createTeXIcon(TeXConstants.STYLE_DISPLAY, size);
+            TeXIcon icon = formula.createTeXIcon(
+                    TeXConstants.STYLE_DISPLAY, size * mathScale);
             icon.setInsets(new java.awt.Insets(1, 1, 1, 1));
             if (foreground != null) {
                 icon.setForeground(foreground);
@@ -42,9 +47,83 @@ public final class Latex {
         }
     }
 
+    /**
+     * Selects the external font used for the Unicode ranges that make up the
+     * application's formulas and changes the rendered math size.
+     */
+    public static void setMathStyle(String family, float size) {
+        mathFontFamily = family == null || family.isBlank() ? DEFAULT_MATH_FONT : family;
+        mathScale = Math.max(0.5f, Math.min(3f, size / DEFAULT_SIZE));
+        registerExternalFonts();
+    }
+
+    public static String mathFontFamily() {
+        return mathFontFamily;
+    }
+
+    public static float mathSize() {
+        return DEFAULT_SIZE * mathScale;
+    }
+
+    public static float scaleFactor() {
+        return mathScale;
+    }
+
+    public static float scaled(float baseSize) {
+        return baseSize * mathScale;
+    }
+
+    /** Renders one formula with a candidate style without changing the active one. */
+    public static TeXIcon previewIcon(
+            String tex,
+            float baseSize,
+            String family,
+            float pointSize,
+            Color foreground) {
+        String previousFamily = mathFontFamily;
+        float previousScale = mathScale;
+        try {
+            mathFontFamily = family == null || family.isBlank() ? DEFAULT_MATH_FONT : family;
+            mathScale = Math.max(0.5f, Math.min(3f, pointSize / DEFAULT_SIZE));
+            registerExternalFonts();
+            return icon(tex, baseSize, foreground);
+        } finally {
+            mathFontFamily = previousFamily;
+            mathScale = previousScale;
+            registerExternalFonts();
+        }
+    }
+
+    private static void registerExternalFonts() {
+        Character.UnicodeBlock[] blocks = {
+                Character.UnicodeBlock.BASIC_LATIN,
+                Character.UnicodeBlock.LATIN_1_SUPPLEMENT,
+                Character.UnicodeBlock.LATIN_EXTENDED_A,
+                Character.UnicodeBlock.GENERAL_PUNCTUATION,
+                Character.UnicodeBlock.SUPPLEMENTAL_PUNCTUATION,
+                Character.UnicodeBlock.ARROWS,
+                Character.UnicodeBlock.MATHEMATICAL_OPERATORS,
+                Character.UnicodeBlock.MISCELLANEOUS_TECHNICAL,
+                Character.UnicodeBlock.CONTROL_PICTURES,
+                Character.UnicodeBlock.GREEK,
+                Character.UnicodeBlock.LETTERLIKE_SYMBOLS,
+                Character.UnicodeBlock.NUMBER_FORMS,
+                Character.UnicodeBlock.MATHEMATICAL_ALPHANUMERIC_SYMBOLS,
+                Character.UnicodeBlock.SUPPLEMENTAL_ARROWS_A,
+                Character.UnicodeBlock.SUPPLEMENTAL_ARROWS_B,
+                Character.UnicodeBlock.MISCELLANEOUS_MATHEMATICAL_SYMBOLS_A,
+                Character.UnicodeBlock.MISCELLANEOUS_MATHEMATICAL_SYMBOLS_B,
+                Character.UnicodeBlock.SUPPLEMENTAL_MATHEMATICAL_OPERATORS,
+                Character.UnicodeBlock.MISCELLANEOUS_SYMBOLS_AND_ARROWS
+        };
+        for (Character.UnicodeBlock block : blocks) {
+            TeXFormula.registerExternalFont(block, mathFontFamily);
+        }
+    }
+
     public static String symbol(Symbol symbol) {
         if (symbol instanceof Nonterminal nonterminal) {
-            return "\\mathit{" + escapeIdentifier(nonterminal.name()) + "}";
+            return "\\textit{" + escapeIdentifier(nonterminal.name()) + "}";
         }
         Terminal terminal = (Terminal) symbol;
         if (terminal.equals(Terminal.END)) {
@@ -66,12 +145,12 @@ public final class Latex {
     }
 
     public static String item(Lr0Item item) {
-        return "\\left[" + rule(item.production(), item.dot()) + "\\right]";
+        return "\\text{[}" + rule(item.production(), item.dot()) + "\\text{]}";
     }
 
     public static String item(Lr1Item item) {
-        return "\\left[" + rule(item.core().production(), item.core().dot())
-                + ", " + symbol(item.lookahead()) + "\\right]";
+        return "\\text{[}" + rule(item.core().production(), item.core().dot())
+                + "\\text{,}\\; " + symbol(item.lookahead()) + "\\text{]}";
     }
 
     public static String firstSetLine(
@@ -79,14 +158,15 @@ public final class Latex {
             Nonterminal nonterminal,
             Collection<Terminal> terminals,
             boolean nullable) {
-        return "\\mathrm{" + label + "}(" + symbol(nonterminal) + ") = "
+        return "\\text{" + label + "(}" + symbol(nonterminal) + "\\text{)} = "
                 + terminalSet(terminals, nullable);
     }
 
     public static String followSetLine(
             Nonterminal nonterminal,
             Collection<Terminal> terminals) {
-        return "\\mathrm{FOLLOW}(" + symbol(nonterminal) + ") = " + terminalSet(terminals, false);
+        return "\\text{FOLLOW(}" + symbol(nonterminal) + "\\text{)} = "
+                + terminalSet(terminals, false);
     }
 
     public static String lookaheadSet(Collection<Terminal> terminals) {
@@ -102,7 +182,7 @@ public final class Latex {
     }
 
     public static String parseTreeEpsilon() {
-        return "\\varepsilon";
+        return "\\text{ε}";
     }
 
     public static String transition(Symbol symbol, int targetState) {
@@ -110,7 +190,7 @@ public final class Latex {
     }
 
     public static String transition(Symbol symbol, String targetTex) {
-        return "\\text{on }" + symbol(symbol) + "\\;\\rightarrow\\;" + targetTex;
+        return "\\text{on }" + symbol(symbol) + "\\;\\text{→}\\;" + targetTex;
     }
 
     public static String stateName(int stateId) {
@@ -118,14 +198,14 @@ public final class Latex {
     }
 
     public static String stateName(List<Integer> stateIds) {
-        StringBuilder builder = new StringBuilder("I_{");
+        StringBuilder builder = new StringBuilder("\\textit{I}_{\\text{");
         for (int i = 0; i < stateIds.size(); i++) {
             if (i > 0) {
                 builder.append(',');
             }
             builder.append(stateIds.get(i));
         }
-        return builder.append('}').toString();
+        return builder.append("}}").toString();
     }
 
     public static String stateNameBold(int stateId) {
@@ -133,14 +213,14 @@ public final class Latex {
     }
 
     public static String stateNameBold(List<Integer> stateIds) {
-        StringBuilder builder = new StringBuilder("\\boldsymbol{I}_{");
+        StringBuilder builder = new StringBuilder("\\textbf{\\textit{I}}_{\\text{");
         for (int i = 0; i < stateIds.size(); i++) {
             if (i > 0) {
                 builder.append(',');
             }
             builder.append(stateIds.get(i));
         }
-        return builder.append('}').toString();
+        return builder.append("}}").toString();
     }
 
     public static String stateNamePlain(int stateId) {
@@ -170,23 +250,23 @@ public final class Latex {
             entries.add(symbol(terminal));
         }
         if (epsilon) {
-            entries.add("\\varepsilon");
+            entries.add("\\text{ε}");
         }
         if (entries.isEmpty()) {
-            return "\\varnothing";
+            return "\\text{∅}";
         }
-        return "\\left\\{ " + String.join(",\\; ", entries) + " \\right\\}";
+        return "\\text{\\{} " + String.join("\\text{,}\\; ", entries) + " \\text{\\}}";
     }
 
     private static String rule(Production production, int dot) {
-        StringBuilder builder = new StringBuilder(symbol(production.lhs())).append(" \\rightarrow ");
+        StringBuilder builder = new StringBuilder(symbol(production.lhs())).append(" \\text{→} ");
         if (production.rhs().isEmpty()) {
-            builder.append(dot >= 0 ? "\\bullet" : "\\varepsilon");
+            builder.append(dot >= 0 ? "\\text{•}" : "\\text{ε}");
             return builder.toString();
         }
         for (int i = 0; i <= production.rhs().size(); i++) {
             if (i == dot) {
-                builder.append(" \\bullet ");
+                builder.append(" \\text{•} ");
             }
             if (i < production.rhs().size()) {
                 if (i > 0 && i != dot) {

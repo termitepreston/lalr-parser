@@ -60,8 +60,6 @@ final class DfaCanvas extends PanZoomCanvas {
         }
     }
 
-    private final Font titleFont = new Font(Font.SANS_SERIF, Font.BOLD, 13);
-    private final Font labelFont = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
     private List<Node> nodes = List.of();
     private List<Edge> edges = List.of();
     private final Map<Integer, NodeVisual> visuals = new LinkedHashMap<>();
@@ -126,9 +124,21 @@ final class DfaCanvas extends PanZoomCanvas {
         }
     }
 
+    void refreshRendering() {
+        refreshTheme();
+        if (nodes.isEmpty()) {
+            repaint();
+            return;
+        }
+        layoutGraph();
+        repaint();
+        SwingUtilities.invokeLater(this::fitToContent);
+    }
+
     private void layoutGraph() {
         visuals.clear();
         adjacency.clear();
+        edgeIcons.clear();
         for (Edge edge : edges) {
             adjacency.computeIfAbsent(edge.source(), ignored -> new ArrayList<>()).add(edge.target());
         }
@@ -154,6 +164,8 @@ final class DfaCanvas extends PanZoomCanvas {
             depths.putIfAbsent(node.id(), maxDepth + 1);
         }
 
+        Font titleFont = titleFont();
+        Font labelFont = labelFont();
         FontMetrics titleMetrics = getFontMetrics(titleFont);
         FontMetrics labelMetrics = getFontMetrics(labelFont);
         for (Node node : nodes) {
@@ -238,8 +250,8 @@ final class DfaCanvas extends PanZoomCanvas {
         if (nodeFill == null) {
             nodeFill = Color.WHITE;
         }
-        Color borderColor = new Color(170, 176, 183);
-        Color edgeColor = new Color(120, 126, 134);
+        Color borderColor = ThemePalette.graphBorder();
+        Color edgeColor = ThemePalette.graphEdge();
         Color selectedColor = UIManager.getColor("Component.accentColor");
         if (selectedColor == null) {
             selectedColor = new Color(0, 112, 192);
@@ -249,7 +261,7 @@ final class DfaCanvas extends PanZoomCanvas {
             textColor = Color.BLACK;
         }
 
-        graphics.setFont(labelFont);
+        graphics.setFont(labelFont());
         for (Edge edge : edges) {
             NodeVisual source = visuals.get(edge.source());
             NodeVisual target = visuals.get(edge.target());
@@ -276,7 +288,7 @@ final class DfaCanvas extends PanZoomCanvas {
                 title.icon.paintIcon(
                         this, graphics, (int) (bounds.x + 12), (int) (bounds.y + 8));
             } else {
-                graphics.setFont(titleFont);
+                graphics.setFont(titleFont());
                 graphics.setColor(textColor);
                 FontMetrics titleMetrics = graphics.getFontMetrics();
                 graphics.drawString(
@@ -285,7 +297,7 @@ final class DfaCanvas extends PanZoomCanvas {
                         (float) (bounds.y + 8 + titleMetrics.getAscent()));
             }
 
-            graphics.setFont(labelFont);
+            graphics.setFont(labelFont());
             double y = bounds.y + 8 + title.height + 4;
             for (LabelVisual label : visual.labels) {
                 if (label.icon != null) {
@@ -300,7 +312,7 @@ final class DfaCanvas extends PanZoomCanvas {
     }
 
     private int labelMetricsAscent(Graphics2D graphics) {
-        return graphics.getFontMetrics(labelFont).getAscent();
+        return graphics.getFontMetrics().getAscent();
     }
 
     private void drawEdge(
@@ -312,7 +324,7 @@ final class DfaCanvas extends PanZoomCanvas {
             Color labelBackground,
             Color textColor) {
         graphics.setColor(edgeColor);
-        graphics.setFont(labelFont);
+        graphics.setFont(labelFont());
         if (source == target) {
             double x = source.bounds.getCenterX();
             double y = source.bounds.y;
@@ -386,6 +398,22 @@ final class DfaCanvas extends PanZoomCanvas {
                     (float) x - width / 2.0f,
                     (float) (y + (metrics.getAscent() - metrics.getDescent()) / 2.0));
         }
+    }
+
+    private Font titleFont() {
+        Font base = UIManager.getFont("Label.font");
+        if (base == null) {
+            base = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
+        }
+        return base.deriveFont(Font.BOLD, Math.max(12f, Latex.scaled(14f)));
+    }
+
+    private Font labelFont() {
+        Font base = UIManager.getFont("Label.font");
+        if (base == null) {
+            base = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
+        }
+        return base.deriveFont(Font.PLAIN, Math.max(11f, Latex.scaled(13f)));
     }
 
     private Point2D.Double borderPoint(

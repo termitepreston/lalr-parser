@@ -57,14 +57,14 @@ final class AnalysisPanel extends JPanel {
         parseTreePhase = new ParseTreePhasePanel();
         comparePhase = new ComparePhasePanel();
 
-        phases.addTab("Grammar", grammarPhase);
-        phases.addTab("FIRST", firstPhase);
-        phases.addTab("Item Sets", itemSetsPhase);
-        phases.addTab("Lookaheads", lookaheadsPhase);
-        phases.addTab("Tables", tablesPhase);
-        phases.addTab("Parse", parsePhase);
-        phases.addTab("Parse Tree", parseTreePhase);
-        phases.addTab("Compare", comparePhase);
+        phases.addTab("Grammar", Icons.icon("file-code", 18), grammarPhase);
+        phases.addTab("FIRST", Icons.icon("list-filter", 18), firstPhase);
+        phases.addTab("Item Sets", Icons.icon("layers", 18), itemSetsPhase);
+        phases.addTab("Lookaheads", Icons.icon("eye", 18), lookaheadsPhase);
+        phases.addTab("Tables", Icons.icon("table-2", 18), tablesPhase);
+        phases.addTab("Parse", Icons.icon("play", 18), parsePhase);
+        phases.addTab("Parse Tree", Icons.icon("git-branch", 18), parseTreePhase);
+        phases.addTab("Compare", Icons.icon("git-compare-arrows", 18), comparePhase);
         phases.setSelectedIndex(0);
         add(phases, BorderLayout.CENTER);
         parsePhase.updateSimulationAvailability(null, parsePhase.mode());
@@ -143,6 +143,11 @@ final class AnalysisPanel extends JPanel {
         setStatus("Parser mode changed.");
     }
 
+    void refreshAppearance() {
+        parsePhase.refreshAppearance();
+        tablesPhase.refreshAppearance();
+    }
+
     void analyze() {
         if (analyzing) {
             return;
@@ -155,6 +160,9 @@ final class AnalysisPanel extends JPanel {
         analyzing = true;
         grammarPhase.setEditorEnabled(false);
         grammarPhase.setAnalyzeEnabled(false);
+        if (frame != null) {
+            frame.analysisStarted();
+        }
         setStatus("Analyzing…");
         SwingWorker<AnalysisOutcome, Void> worker = new SwingWorker<>() {
             @Override
@@ -167,6 +175,9 @@ final class AnalysisPanel extends JPanel {
                 grammarPhase.setEditorEnabled(true);
                 grammarPhase.setAnalyzeEnabled(true);
                 analyzing = false;
+                if (frame != null) {
+                    frame.analysisFinished();
+                }
                 if (!grammarPhase.grammarText().equals(text)) {
                     setStatus("Analysis discarded because the grammar changed.");
                     return;

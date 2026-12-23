@@ -31,8 +31,7 @@ public abstract class PanZoomCanvas extends JComponent {
 
     protected PanZoomCanvas() {
         setOpaque(true);
-        Color background = UIManager.getColor("Panel.background");
-        setBackground(background == null ? Color.WHITE : background);
+        refreshTheme();
         setFocusable(true);
 
         addMouseWheelListener((MouseWheelEvent event) -> {
@@ -79,6 +78,12 @@ public abstract class PanZoomCanvas extends JComponent {
     }
 
     protected abstract void paintScene(Graphics2D graphics);
+
+    void refreshTheme() {
+        Color background = UIManager.getColor("Panel.background");
+        setBackground(background == null ? Color.WHITE : background);
+        repaint();
+    }
 
     protected void onClick(Point screenPoint) {
     }

@@ -40,7 +40,6 @@ final class TreeCanvas extends PanZoomCanvas {
         }
     }
 
-    private final Font fallbackFont = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
     private ParseTree root;
     private TreeVisual rootVisual;
     private List<TreeVisual> allVisuals = List.of();
@@ -106,6 +105,15 @@ final class TreeCanvas extends PanZoomCanvas {
         repaint();
     }
 
+    void refreshRendering() {
+        refreshTheme();
+        if (root == null) {
+            repaint();
+            return;
+        }
+        setTree(root);
+    }
+
     private TreeVisual build(ParseTree tree) {
         String tex;
         String fallback;
@@ -119,9 +127,18 @@ final class TreeCanvas extends PanZoomCanvas {
             tex = Latex.parseTreeEpsilon();
             fallback = "ε";
         }
-        TeXIcon icon = Latex.icon(tex, 14f);
-        int iconWidth = icon == null ? getFontMetrics(fallbackFont).stringWidth(fallback) : icon.getIconWidth();
-        int iconHeight = icon == null ? getFontMetrics(fallbackFont).getHeight() : icon.getIconHeight();
+        Color textColor = UIManager.getColor("Label.foreground");
+        if (textColor == null) {
+            textColor = Color.BLACK;
+        }
+        TeXIcon icon = Latex.icon(tex, 14f, textColor);
+        Font fallbackFont = fallbackFont();
+        int iconWidth = icon == null
+                ? getFontMetrics(fallbackFont).stringWidth(fallback)
+                : icon.getIconWidth();
+        int iconHeight = icon == null
+                ? getFontMetrics(fallbackFont).getHeight()
+                : icon.getIconHeight();
         TreeVisual visual = new TreeVisual(
                 tree,
                 icon,
@@ -180,8 +197,8 @@ final class TreeCanvas extends PanZoomCanvas {
         if (nodeFill == null) {
             nodeFill = Color.WHITE;
         }
-        Color borderColor = new Color(170, 176, 183);
-        Color edgeColor = new Color(120, 126, 134);
+        Color borderColor = ThemePalette.graphBorder();
+        Color edgeColor = ThemePalette.graphEdge();
         Color textColor = UIManager.getColor("Label.foreground");
         if (textColor == null) {
             textColor = Color.BLACK;
@@ -213,7 +230,7 @@ final class TreeCanvas extends PanZoomCanvas {
                         (int) Math.round(visual.x + (visual.width - visual.icon.getIconWidth()) / 2.0),
                         (int) Math.round(visual.y + (visual.height - visual.icon.getIconHeight()) / 2.0));
             } else {
-                graphics.setFont(fallbackFont);
+                graphics.setFont(fallbackFont());
                 graphics.setColor(textColor);
                 int width = graphics.getFontMetrics().stringWidth(visual.fallback);
                 graphics.drawString(
@@ -222,5 +239,13 @@ final class TreeCanvas extends PanZoomCanvas {
                         (float) (visual.y + (visual.height + graphics.getFontMetrics().getAscent()) / 2.0 - 2));
             }
         }
+    }
+
+    private Font fallbackFont() {
+        Font base = UIManager.getFont("Label.font");
+        if (base == null) {
+            base = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
+        }
+        return base.deriveFont(Font.PLAIN, Math.max(11f, Latex.scaled(14f)));
     }
 }

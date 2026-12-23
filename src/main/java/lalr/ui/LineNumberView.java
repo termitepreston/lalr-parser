@@ -1,6 +1,5 @@
 package lalr.ui;
 
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -54,9 +53,11 @@ final class LineNumberView extends JComponent {
 
     @Override
     protected void paintComponent(Graphics graphics) {
-        graphics.setColor(getBackground());
+        java.awt.Color background = UIManager.getColor("TextArea.background");
+        graphics.setColor(background == null ? getBackground() : background);
         graphics.fillRect(0, 0, getWidth(), getHeight());
-        graphics.setColor(getForeground());
+        java.awt.Color foreground = UIManager.getColor("Label.disabledForeground");
+        graphics.setColor(foreground == null ? getForeground() : foreground);
         graphics.setFont(getFont());
         FontMetrics metrics = graphics.getFontMetrics();
         Insets insets = textArea.getInsets();
@@ -70,8 +71,7 @@ final class LineNumberView extends JComponent {
             graphics.drawString(number, x, y);
             y += lineHeight;
         }
-        graphics.setColor(new Color(220, 220, 220));
+        graphics.setColor(ThemePalette.lineNumberBorder());
         graphics.drawLine(getWidth() - 1, 0, getWidth() - 1, getHeight());
     }
 }
-

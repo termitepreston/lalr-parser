@@ -6,12 +6,10 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.event.ItemEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeSet;
 
 import javax.swing.BorderFactory;
@@ -94,12 +92,16 @@ final class ItemSetsPhasePanel extends JPanel {
         JPanel graphPanel = new JPanel(new BorderLayout());
         JPanel graphToolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         JButton fit = new JButton("Fit");
+        Icons.apply(fit, "maximize");
         fit.addActionListener(event -> graphCanvas.fitToContent());
         JButton reset = new JButton("Reset");
+        Icons.apply(reset, "rotate-ccw");
         reset.addActionListener(event -> graphCanvas.resetView());
         JButton zoomIn = new JButton("Zoom In");
+        Icons.apply(zoomIn, "zoom-in");
         zoomIn.addActionListener(event -> graphCanvas.zoomIn());
         JButton zoomOut = new JButton("Zoom Out");
+        Icons.apply(zoomOut, "zoom-out");
         zoomOut.addActionListener(event -> graphCanvas.zoomOut());
         graphToolbar.add(fit);
         graphToolbar.add(reset);
@@ -247,7 +249,7 @@ final class ItemSetsPhasePanel extends JPanel {
         int count = 0;
         for (Lr0Item item : items) {
             if (count >= limit) {
-                labels.add(new LatexCell("\\ldots", "…"));
+                labels.add(new LatexCell("\\text{…}", "…"));
                 break;
             }
             labels.add(new LatexCell(Latex.item(item), item.display()));
@@ -329,7 +331,7 @@ final class ItemSetsPhasePanel extends JPanel {
         }
         detailPanel.add(Box.createVerticalStrut(8));
         JLabel transitionsTitle = new JLabel("Transitions");
-        transitionsTitle.setFont(transitionsTitle.getFont().deriveFont(Font.BOLD));
+        Appearance.mark(transitionsTitle, Appearance.ROLE_BOLD);
         transitionsTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
         detailPanel.add(transitionsTitle);
         if (transitions.isEmpty()) {
@@ -360,7 +362,7 @@ final class ItemSetsPhasePanel extends JPanel {
         LatexLabel stateLabel = new LatexLabel(
                 Latex.stateNameBold(stateIds), Latex.stateNamePlain(stateIds), 16f);
         JLabel suffix = new JLabel("— complete " + modeLabel + " item set");
-        suffix.setFont(suffix.getFont().deriveFont(Font.BOLD, 14f));
+        Appearance.mark(suffix, Appearance.ROLE_TITLE);
         headingPanel.add(stateLabel);
         headingPanel.add(suffix);
         detailPanel.add(headingPanel);

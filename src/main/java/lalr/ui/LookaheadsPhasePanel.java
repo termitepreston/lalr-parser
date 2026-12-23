@@ -2,7 +2,6 @@ package lalr.ui;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +68,7 @@ final class LookaheadsPhasePanel extends JPanel {
         JPanel finalPanel = new JPanel(new BorderLayout());
         JPanel finalHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
         JLabel finalTitle = new JLabel("Final lookahead sets");
-        finalTitle.setFont(finalTitle.getFont().deriveFont(Font.BOLD));
+        Appearance.mark(finalTitle, Appearance.ROLE_BOLD);
         finalHeader.add(finalTitle);
         finalHeader.add(showClosure);
         finalPanel.add(finalHeader, BorderLayout.NORTH);

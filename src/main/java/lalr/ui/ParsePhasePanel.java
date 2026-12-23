@@ -5,7 +5,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -26,6 +25,7 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JProgressBar;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSlider;
@@ -55,6 +55,13 @@ import lalr.core.parse.ParseStatus;
 import lalr.core.parse.TraceRow;
 
 final class ParsePhasePanel extends JPanel {
+    private enum Tone {
+        NORMAL,
+        SUCCESS,
+        ERROR,
+        WARNING
+    }
+
     private final AnalysisPanel owner;
     private final JTextArea inputEditor = new JTextArea(6, 60);
     private final JComboBox<ParsingMode> modeSelector = new JComboBox<>(
@@ -82,6 +89,8 @@ final class ParsePhasePanel extends JPanel {
     private final JButton lastButton = new JButton("Last");
     private final JButton treeButton = new JButton("View parse tree");
     private final JSlider speedSlider = new JSlider(1, 5, 3);
+    private final JProgressBar traceProgress = new JProgressBar(0, 1);
+    private final JPanel traceProgressRow = new JPanel(new BorderLayout());
 
     private List<TraceRow> trace = List.of();
     private ParseResult parseResult;
@@ -90,12 +99,13 @@ final class ParsePhasePanel extends JPanel {
     private Timer playTimer;
     private boolean suppressInputEvents;
     private boolean selectingRow;
+    private Tone statusTone = Tone.NORMAL;
 
     ParsePhasePanel(AnalysisPanel owner) {
         this.owner = owner;
         setLayout(new BorderLayout());
 
-        inputEditor.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        Appearance.mark(inputEditor, Appearance.ROLE_MONO);
         inputEditor.setLineWrap(true);
         inputEditor.setWrapStyleWord(false);
         inputEditor.getDocument().addDocumentListener(new DocumentListener() {
@@ -121,10 +131,13 @@ final class ParsePhasePanel extends JPanel {
 
         JPanel fileRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
         JButton openButton = new JButton("Open Input…");
+        Icons.apply(openButton, "folder-open");
         openButton.addActionListener(event -> owner.frame().openInputFor(owner));
         JButton saveButton = new JButton("Save Input");
+        Icons.apply(saveButton, "save");
         saveButton.addActionListener(event -> owner.frame().saveInput(owner, false));
         JButton saveAsButton = new JButton("Save Input As…");
+        Icons.apply(saveAsButton, "save-all");
         saveAsButton.addActionListener(event -> owner.frame().saveInput(owner, true));
         fileRow.add(openButton);
         fileRow.add(saveButton);
@@ -163,8 +176,7 @@ final class ParsePhasePanel extends JPanel {
         traceTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         traceTable.setRowHeight(24);
         traceTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        traceTable.setSelectionBackground(new Color(207, 226, 247));
-        traceTable.setSelectionForeground(UIManager.getColor("Table.foreground"));
+        Appearance.mark(traceTable, Appearance.ROLE_MONO);
         traceTable.getSelectionModel().addListSelectionListener(event -> {
             if (selectingRow || currentStep < 0 || trace.isEmpty() || event.getValueIsAdjusting()) {
                 return;
@@ -182,7 +194,7 @@ final class ParsePhasePanel extends JPanel {
         traceScroll.setBorder(javax.swing.BorderFactory.createTitledBorder("Trace"));
 
         configArea.setEditable(false);
-        configArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        Appearance.mark(configArea, Appearance.ROLE_MONO_SMALL);
         JScrollPane configScroll = new JScrollPane(configArea);
         JPanel configActionPanel = new JPanel(new BorderLayout(4, 0));
         configActionPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(3, 4, 3, 4));
@@ -198,6 +210,14 @@ final class ParsePhasePanel extends JPanel {
         traceAndConfig.setBorder(null);
 
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        Icons.apply(firstButton, "skip-back");
+        Icons.apply(previousButton, "step-back");
+        Icons.apply(playButton, "play");
+        Icons.apply(nextButton, "step-forward");
+        Icons.apply(lastButton, "skip-forward");
+        Icons.apply(treeButton, "list-tree");
+        Icons.apply(simulateButton, "play");
+        Icons.apply(loadCaseButton, "chevron-right");
         controls.add(firstButton);
         controls.add(previousButton);
         controls.add(playButton);
@@ -210,6 +230,12 @@ final class ParsePhasePanel extends JPanel {
         controls.add(treeButton);
         controls.add(Box.createHorizontalStrut(12));
         controls.add(statusLabel);
+
+        traceProgress.setStringPainted(true);
+        traceProgress.setVisible(false);
+        traceProgressRow.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 8, 2, 8));
+        traceProgressRow.add(traceProgress, BorderLayout.CENTER);
+        traceProgressRow.setVisible(false);
 
         firstButton.addActionListener(event -> {
             stopPlayback();
@@ -235,7 +261,10 @@ final class ParsePhasePanel extends JPanel {
         });
 
         JPanel lower = new JPanel(new BorderLayout());
-        lower.add(controls, BorderLayout.NORTH);
+        JPanel transport = new JPanel(new BorderLayout());
+        transport.add(controls, BorderLayout.CENTER);
+        transport.add(traceProgressRow, BorderLayout.SOUTH);
+        lower.add(transport, BorderLayout.NORTH);
         lower.add(traceAndConfig, BorderLayout.CENTER);
 
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, inputScroll, lower);
@@ -297,7 +326,7 @@ final class ParsePhasePanel extends JPanel {
             availabilityLabel.setToolTipText(null);
             statusLabel.setText("Analyze the grammar first.");
             statusLabel.setToolTipText(null);
-            statusLabel.setForeground(UIManager.getColor("Label.foreground"));
+            setStatusTone(Tone.NORMAL);
             return;
         }
         ParsingTable table = analysis.table(mode);
@@ -309,7 +338,7 @@ final class ParsePhasePanel extends JPanel {
             if (parseResult == null) {
                 statusLabel.setText(" ");
                 statusLabel.setToolTipText(null);
-                statusLabel.setForeground(UIManager.getColor("Label.foreground"));
+                setStatusTone(Tone.NORMAL);
             }
         } else {
             availabilityLabel.setText(
@@ -317,7 +346,7 @@ final class ParsePhasePanel extends JPanel {
             availabilityLabel.setToolTipText(conflictDetails(table));
             statusLabel.setText(mode.label() + " is blocked; no trace.");
             statusLabel.setToolTipText(conflictDetails(table));
-            statusLabel.setForeground(new Color(150, 90, 0));
+            setStatusTone(Tone.WARNING);
         }
     }
 
@@ -374,14 +403,17 @@ final class ParsePhasePanel extends JPanel {
         statusLabel.setText(result.message());
         statusLabel.setToolTipText(result.message());
         if (result.status() == ParseStatus.ACCEPT) {
-            statusLabel.setForeground(new Color(20, 110, 40));
+            setStatusTone(Tone.SUCCESS);
         } else if (result.status() == ParseStatus.ERROR) {
-            statusLabel.setForeground(new Color(180, 30, 30));
+            setStatusTone(Tone.ERROR);
         } else {
-            statusLabel.setForeground(new Color(150, 90, 0));
+            setStatusTone(Tone.WARNING);
         }
 
         currentStep = trace.isEmpty() ? -1 : 0;
+        traceProgressRow.setVisible(!trace.isEmpty());
+        traceProgress.setVisible(!trace.isEmpty());
+        updateTraceProgress();
         if (!trace.isEmpty()) {
             selectingRow = true;
             traceTable.setRowSelectionInterval(0, 0);
@@ -408,16 +440,47 @@ final class ParsePhasePanel extends JPanel {
         configAction.clear();
         statusLabel.setText(" ");
         statusLabel.setToolTipText(null);
+        setStatusTone(Tone.NORMAL);
+        traceProgressRow.setVisible(false);
+        traceProgress.setVisible(false);
         treeButton.setEnabled(false);
         updateControlState();
         owner.parseStepChanged(false);
+    }
+
+    void refreshAppearance() {
+        applyStatusTone();
+        if (parseResult != null) {
+            for (int i = 0; i < trace.size(); i++) {
+                traceModel.setValueAt(stackHtml(trace.get(i)), i, 1);
+            }
+        }
+        repaint();
+    }
+
+    private void setStatusTone(Tone tone) {
+        statusTone = tone;
+        applyStatusTone();
+    }
+
+    private void applyStatusTone() {
+        switch (statusTone) {
+            case SUCCESS -> statusLabel.setForeground(ThemePalette.success());
+            case ERROR -> statusLabel.setForeground(ThemePalette.error());
+            case WARNING -> statusLabel.setForeground(ThemePalette.warning());
+            case NORMAL -> {
+                Color foreground = UIManager.getColor("Label.foreground");
+                statusLabel.setForeground(
+                        foreground == null ? statusLabel.getForeground() : foreground);
+            }
+        }
     }
 
     void showInputError(String message) {
         clearParseResult();
         statusLabel.setText(message);
         statusLabel.setToolTipText(message);
-        statusLabel.setForeground(new Color(180, 30, 30));
+        setStatusTone(Tone.ERROR);
     }
 
     private void inputChanged() {
@@ -441,6 +504,7 @@ final class ParsePhasePanel extends JPanel {
         playTimer = new Timer(delayForSpeed(), event -> advancePlayback());
         playTimer.setRepeats(true);
         playButton.setText("Pause");
+        Icons.apply(playButton, "pause");
         playTimer.start();
         updateControlState();
     }
@@ -462,6 +526,7 @@ final class ParsePhasePanel extends JPanel {
             playTimer = null;
         }
         playButton.setText("Play");
+        Icons.apply(playButton, "play");
         updateControlState();
     }
 
@@ -475,6 +540,7 @@ final class ParsePhasePanel extends JPanel {
         }
         int next = Math.max(0, Math.min(trace.size() - 1, step));
         currentStep = next;
+        updateTraceProgress();
         selectingRow = true;
         try {
             traceTable.setRowSelectionInterval(currentStep, currentStep);
@@ -485,6 +551,17 @@ final class ParsePhasePanel extends JPanel {
         updateCurrentConfig();
         updateControlState();
         owner.parseStepChanged(atAccept());
+    }
+
+    private void updateTraceProgress() {
+        if (trace.isEmpty()) {
+            traceProgress.setString("");
+            return;
+        }
+        traceProgress.setMaximum(Math.max(1, trace.size() - 1));
+        traceProgress.setValue(Math.max(0, currentStep));
+        int shownStep = currentStep < 0 ? 0 : currentStep + 1;
+        traceProgress.setString("Step " + shownStep + " of " + trace.size());
     }
 
     private void updateControlState() {
@@ -559,13 +636,16 @@ final class ParsePhasePanel extends JPanel {
     }
 
     private String stackHtml(TraceRow row) {
+        String mono = Appearance.monoFamily().replace("\"", "").replace("'", "");
         StringBuilder builder = new StringBuilder(
-                "<html><body style='font-family:monospace;white-space:nowrap'>");
+                "<html><body style='font-family:\"")
+                .append(mono)
+                .append("\",monospace;white-space:nowrap'>");
         for (int i = 0; i < row.stateStack().size(); i++) {
             if (i > 0) {
                 builder.append(' ');
             }
-            builder.append("<span style='color:#0b61a4;font-weight:bold'>")
+            builder.append("<span style='font-weight:bold'>")
                     .append(row.stateStack().get(i))
                     .append("</span>");
             if (i < row.symbolStack().size()) {
@@ -581,7 +661,7 @@ final class ParsePhasePanel extends JPanel {
         String fallback = action.traceLabel(grammar);
         String tex;
         if (action.isShift()) {
-            tex = "\\text{shift }" + action.target();
+            tex = "\\text{shift }" + Latex.text(String.valueOf(action.target()));
         } else if (action.isReduce()) {
             Production production = grammar.production(action.target());
             tex = "\\text{reduce }\\text{(" + production.number() + ")}\\; "

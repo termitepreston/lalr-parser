@@ -1,11 +1,13 @@
 package lalr.ui;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.SwingUtilities;
@@ -107,6 +109,34 @@ final class UiSmokeTest {
             panel.simulate();
             assertNull(panel.parseResult());
         });
+    }
+
+    @Test
+    void bundledFontsAndIconsArePackaged() {
+        Fonts.registerBundled();
+        assertTrue(Fonts.availableFamilies().contains(Fonts.UI_FAMILY));
+        assertTrue(Fonts.availableFamilies().contains(Fonts.MONO_FAMILY));
+        assertTrue(Fonts.availableFamilies().contains(Fonts.MATH_FAMILY));
+        assertNotNull(getClass().getResource("/fonts/Inter-Regular.ttf"));
+        assertNotNull(getClass().getResource("/fonts/GeistMono-Regular.ttf"));
+        assertNotNull(getClass().getResource("/fonts/STIXTwoMath-Regular.otf"));
+        assertNotNull(getClass().getResource("/icons/lucide/play.svg"));
+        assertEquals(16, Icons.icon("play").getIconWidth());
+    }
+
+    @Test
+    void stateNamesAndMathScaleRenderAsRequested() {
+        Fonts.registerBundled();
+        assertEquals("\\textit{I}_{\\text{1,9}}", Latex.stateName(List.of(1, 9)));
+        assertEquals("I1,9", Latex.stateNamePlain(List.of(1, 9)));
+        float previousSize = Latex.mathSize();
+        try {
+            Latex.setMathStyle("STIX Two Math", 18f);
+            assertEquals(18f, Latex.mathSize(), 0.01f);
+            assertNotNull(Latex.icon(Latex.stateName(List.of(3, 4)), 14f));
+        } finally {
+            Latex.setMathStyle("STIX Two Math", previousSize);
+        }
     }
 
     private void runOnEdt(ThrowingRunnable runnable) throws Exception {

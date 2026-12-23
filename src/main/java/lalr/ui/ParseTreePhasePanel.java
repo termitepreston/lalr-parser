@@ -3,7 +3,6 @@ package lalr.ui;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.FlowLayout;
-import java.awt.Font;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -31,12 +30,16 @@ final class ParseTreePhasePanel extends JPanel {
         JPanel treeView = new JPanel(new BorderLayout());
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         JButton fit = new JButton("Fit");
+        Icons.apply(fit, "maximize");
         fit.addActionListener(event -> canvas.fitToContent());
         JButton reset = new JButton("Reset");
+        Icons.apply(reset, "rotate-ccw");
         reset.addActionListener(event -> canvas.resetView());
         JButton zoomIn = new JButton("Zoom In");
+        Icons.apply(zoomIn, "zoom-in");
         zoomIn.addActionListener(event -> canvas.zoomIn());
         JButton zoomOut = new JButton("Zoom Out");
+        Icons.apply(zoomOut, "zoom-out");
         zoomOut.addActionListener(event -> canvas.zoomOut());
         toolbar.add(fit);
         toolbar.add(reset);
@@ -46,12 +49,12 @@ final class ParseTreePhasePanel extends JPanel {
         treeView.add(canvas, BorderLayout.CENTER);
 
         outline.setEditable(false);
-        outline.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        Appearance.mark(outline, Appearance.ROLE_MONO);
         JScrollPane outlineScroll = new JScrollPane(outline);
 
         JTabbedPane views = new JTabbedPane();
-        views.addTab("Graphical tree", treeView);
-        views.addTab("Outline", outlineScroll);
+        views.addTab("Graphical tree", Icons.icon("network", 16), treeView);
+        views.addTab("Outline", Icons.icon("list-tree", 16), outlineScroll);
         add(views, VIEWS);
         cards.show(this, PLACEHOLDER);
     }

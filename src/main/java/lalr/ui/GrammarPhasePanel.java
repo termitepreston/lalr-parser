@@ -3,7 +3,6 @@ package lalr.ui;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
@@ -38,12 +37,16 @@ final class GrammarPhasePanel extends JPanel {
 
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         JButton openButton = new JButton("Open Grammar…");
+        Icons.apply(openButton, "folder-open");
         openButton.addActionListener(event -> owner.frame().openGrammarFor(owner));
         JButton saveButton = new JButton("Save Grammar");
+        Icons.apply(saveButton, "save");
         saveButton.addActionListener(event -> owner.frame().saveGrammar(owner, false));
         JButton saveAsButton = new JButton("Save Grammar As…");
+        Icons.apply(saveAsButton, "save-all");
         saveAsButton.addActionListener(event -> owner.frame().saveGrammar(owner, true));
         analyzeButton = new JButton("Analyze");
+        Icons.apply(analyzeButton, "cpu");
         analyzeButton.addActionListener(event -> owner.analyze());
         toolbar.add(openButton);
         toolbar.add(saveButton);
@@ -51,11 +54,13 @@ final class GrammarPhasePanel extends JPanel {
         toolbar.add(analyzeButton);
 
         editor = new JTextArea(18, 80);
-        editor.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        Appearance.mark(editor, Appearance.ROLE_MONO);
         editor.setTabSize(4);
         editor.setLineWrap(false);
         JScrollPane editorScroll = new JScrollPane(editor);
-        editorScroll.setRowHeaderView(new LineNumberView(editor));
+        LineNumberView lineNumbers = new LineNumberView(editor);
+        Appearance.mark(lineNumbers, Appearance.ROLE_MONO);
+        editorScroll.setRowHeaderView(lineNumbers);
         editor.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent event) {
@@ -76,7 +81,7 @@ final class GrammarPhasePanel extends JPanel {
 
         diagnostics = new JTextArea(3, 80);
         diagnostics.setEditable(false);
-        diagnostics.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        Appearance.mark(diagnostics, Appearance.ROLE_MONO_SMALL);
         diagnostics.setLineWrap(false);
         diagnostics.setToolTipText("Click a diagnostic to jump to its source location.");
         diagnostics.addMouseListener(new MouseAdapter() {

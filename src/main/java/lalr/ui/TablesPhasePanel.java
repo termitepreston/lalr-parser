@@ -4,7 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -65,7 +64,7 @@ final class TablesPhasePanel extends JPanel {
         tableScroll.setBorder(BorderFactory.createTitledBorder("ACTION / GOTO"));
 
         conflictArea.setEditable(false);
-        conflictArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        Appearance.mark(conflictArea, Appearance.ROLE_MONO_SMALL);
         conflictArea.setLineWrap(true);
         conflictArea.setWrapStyleWord(true);
         JScrollPane conflictScroll = new JScrollPane(conflictArea);
@@ -106,6 +105,12 @@ final class TablesPhasePanel extends JPanel {
         }
         cards.show(this, CONTENT);
         refresh();
+    }
+
+    void refreshAppearance() {
+        status.setForeground(ThemePalette.error());
+        table.repaint();
+        repaint();
     }
 
     private void refresh() {
@@ -159,7 +164,7 @@ final class TablesPhasePanel extends JPanel {
         conflictArea.setText(conflictText(parsingTable));
         conflictArea.setCaretPosition(0);
         status.setText(parsingTable.isParseable() ? "" : "This mode is blocked.");
-        status.setForeground(new java.awt.Color(180, 30, 30));
+        status.setForeground(ThemePalette.error());
 
         followRows.removeAll();
         followScroll.setVisible(mode == ParsingMode.SLR);
@@ -227,7 +232,7 @@ final class TablesPhasePanel extends JPanel {
                     boolean conflict = parsingTable.conflictCells()
                             .contains(new ActionCell(row, terminal));
                     label.setBackground(conflict
-                            ? new java.awt.Color(255, 210, 210)
+                            ? ThemePalette.conflictBackground()
                             : table.getBackground());
                     label.setToolTipText(conflict ? "Conflict cell" : null);
                 } else {

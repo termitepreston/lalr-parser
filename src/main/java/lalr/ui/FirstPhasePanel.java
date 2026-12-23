@@ -2,7 +2,6 @@ package lalr.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,7 +50,7 @@ final class FirstPhasePanel extends JPanel {
         }
         rows.removeAll();
         JLabel title = new JLabel("FIRST sets");
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 14f));
+        Appearance.mark(title, Appearance.ROLE_TITLE);
         title.setAlignmentX(Component.LEFT_ALIGNMENT);
         rows.add(title);
         rows.add(Box.createVerticalStrut(8));
@@ -81,4 +80,3 @@ final class FirstPhasePanel extends JPanel {
         return "FIRST(" + nonterminal.name() + ") = { " + String.join(", ", names) + " }";
     }
 }
-
