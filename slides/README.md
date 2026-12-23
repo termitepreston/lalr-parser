@@ -1,244 +1,280 @@
-# Group 9 — LALR(1) Parser slide deck
+# Group 9 — LALR(1) Parser implementation deck
 
-Interactive, offline, 16:9 presentation deck for the Group 9 LALR(1) Parser project.
-It is a static local folder: **open `slides/index.html` directly in a modern browser**
-(double-click it or use `file:///…/slides/index.html`). There is no build step, no
-server, no framework, and no runtime network request.
+An interactive, offline, 16:9 implementation presentation for developers. It follows
+the final application at `HEAD 4136d6e` from UI input through `GrammarReader`,
+`Analyzer`, the table builders, the parser loop, and the displayed parse tree.
 
-The visual language is an academic paper / textbook style: warm paper, ink text,
-thin rules, serif titles and body copy, and muted dusty-blue, sage, lavender and
-peach fills for diagrams and figures. STIX Two Text and STIX Two Math are bundled
-locally (see [Typography and fonts](#typography-and-fonts)).
+The deck is a static local folder: open [`index.html`](index.html) directly in a
+modern browser (or through `file://`). There is no build step, no server, no
+framework, no third-party JavaScript or CSS library, and no runtime network request.
 
-The deck is planned for **15–20 minutes**. The built-in timing hints total
-approximately **18:45**, including the 2:15 live-demo segment on slide 12;
-individual questions follow afterwards.
+- **18 slides**, planned for a 15–20 minute presentation; the timing hints total
+  **17:30**, including the live-demo allocation on slide 12.
+- **Implementation talk**, not a conceptual LALR introduction.
+- **White Beamer-like visual language**: white slide surface, dark ink, thin gray
+  rules, square corners on every rectangular container/control/frame/overlay. The
+  muted pastel palette appears only in diagrams and algorithm visualisations.
+- **Typography**: STIX Two Text for prose and headings, STIX Two Math for
+  mathematical text, and Geist Mono for pseudocode and Java identifiers. All three
+  families are bundled locally with their licenses.
+
+The deck does not replace the live application demonstration. The title slide and
+the help overlay carry the live-demo cue; the timing plan allocates the demonstration
+to the UI event/render-flow slide.
 
 ## Quick start
 
 1. Open [`index.html`](index.html) in Chrome, Edge, Firefox, or Safari.
-2. Press <kbd>F</kbd> for fullscreen, <kbd>?</kbd> for the control overlay.
-3. Use <kbd>→</kbd> / <kbd>Space</kbd> to step through reveals and slides.
-4. For the real demonstration, switch to the built application at slide 12's cue
-   (sample A → **Analyze** → parse `id = id` → **Simulate** → step to **accept** →
-   **View parse tree**).
+2. Press <kbd>F</kbd> for fullscreen, <kbd>O</kbd> for the overview, and <kbd>?</kbd>
+   for the control/help overlay.
+3. Use <kbd>→</kbd> / <kbd>Space</kbd> or the footer **Next** button to advance.
+4. For the live demonstration, switch to the built application after slide 12's UI
+   event/render flow: sample A → **Analyze** → parse `id = id` → **Simulate** → step to
+   **accept** → **View parse tree**; then inspect the LALR(1) Item Sets view.
 
-Everything in the deck is local. The demos replay fixed, verified arrays; the deck
-does not contain a second parser implementation.
+The deck's demos replay fixed arrays in [`data.js`](data.js). The deck contains no
+second parser implementation.
 
 ## Files
 
 | Path | Purpose |
 |---|---|
-| `index.html` | All 15 slides, chrome, overlays, and an inline SVG icon sprite. |
-| `styles.css` | Local CSS: 16:9 layout, academic-paper theme, STIX `@font-face` rules, transitions, reveal system, demo styling. |
-| `deck.js` | Navigation, overview/help, keyboard/click handling, and the interactive demos. |
-| `data.js` | Precomputed propagation, trace, merge, and Appendix B reference data. |
-| `assets/fonts/` | Bundled STIX Two Text and STIX Two Math OTF files, plus `OFL.txt` and `NOTICE.md`. |
-| `assets/icons/` | Vendored Lucide SVG icons (unused in the inline sprite are kept) plus `LICENSE` and `NOTICE.md`. |
-| `assets/screenshots/` | Real PNG captures from the running application for the GUI walkthrough. |
+| `index.html` | The 18 slides, presentation chrome, overlays, and demo markup. |
+| `styles.css` | Complete local stylesheet: `@font-face` rules, 16:9 stage, white theme, diagram/demo styling, and reduced-motion rules. The previous paper-style stylesheet was replaced. |
+| `deck.js` | Navigation, overview/help, deep links, and the interactive demos, filters, and gallery. |
+| `data.js` | Precomputed verified propagation, parser-trace, merge, and Appendix B data. Retained from the verified source; no parser is implemented in the deck. |
+| `assets/fonts/` | Bundled STIX Two Text/Math and Geist Mono files, with `OFL.txt`, `Geist-OFL.txt`, and `NOTICE.md`. |
+| `assets/icons/` | Retained Lucide icon assets with `LICENSE` and `NOTICE.md`. The deck renders no icons. |
+| `assets/screenshots/` | Real captures copied from `docs/screenshots/`, including the parse-tree capture used by the UI slide. |
 | `README.md` | This guide. |
 
-The full LALR(1) workflow poster is at
-[`docs/lalr-workflow.pdf`](../docs/lalr-workflow.pdf); the help overlay links to it.
+The full LALR(1) developer workflow poster is at
+[`docs/lalr-workflow.pdf`](../docs/lalr-workflow.pdf); the title slide, closing slide,
+and help overlay link to it.
 
-## Keyboard controls
+## Keyboard and pointer controls
 
-| Keys | Action |
+| Input | Action |
 |---|---|
-| <kbd>→</kbd>, <kbd>↓</kbd>, <kbd>Space</kbd>, <kbd>PgDn</kbd> | Next in-slide reveal; after the last reveal, next slide |
-| <kbd>←</kbd>, <kbd>↑</kbd>, <kbd>PgUp</kbd> | Previous reveal, or previous slide (shown fully revealed) |
-| <kbd>Home</kbd> / <kbd>End</kbd> | First slide / last slide |
-| <kbd>F</kbd> | Enter or leave fullscreen |
-| <kbd>O</kbd> | Open/close the deck overview (click a card to jump) |
+| <kbd>→</kbd>, <kbd>↓</kbd>, <kbd>Space</kbd>, <kbd>PgDn</kbd> | Next slide |
+| <kbd>←</kbd>, <kbd>↑</kbd>, <kbd>PgUp</kbd> | Previous slide |
+| <kbd>Home</kbd> / <kbd>End</kbd> | First / last slide |
+| <kbd>F</kbd> | Enter or leave full screen |
+| <kbd>O</kbd> | Open/close the overview |
 | <kbd>?</kbd> or <kbd>H</kbd> | Open/close the controls overlay |
-| <kbd>Esc</kbd> | Close an overlay, or leave fullscreen |
+| <kbd>Esc</kbd> | Close an overlay, or leave full screen |
 
-Click navigation:
-
-- Click the **Back** / **Next** footer buttons, or a progress dot in the footer.
-- Click a slide background (outside a demo or control) to advance a reveal or slide.
-- Clicking a focused button with <kbd>Space</kbd>/<kbd>Enter</kbd> activates that
-  button rather than the slide navigation.
-- The top-left brand returns to the title slide.
-- Deep links work while presenting: `#slide-5` or `#slide-2/step-2`.
+- Clicking the slide background (outside buttons, links, tables, code blocks, and
+  interactive demonstration regions) advances to the next slide.
+- The top-left brand returns to slide 1. The footer provides **Back** and **Next**.
+- Deep links use `#slide-N`, for example `#slide-7`; links are reflected in the
+  address while presenting.
+- The **Overview** and **Help** buttons in the top bar mirror the keyboard shortcuts.
+- The overview is built from the `data-title`, `data-summary`, and `data-duration`
+  attributes of each slide section. At viewport heights of 820px or less, the overview
+  omits its short summaries so that every slide card remains visible; all titles and
+  timings remain.
 
 ## Presentation plan
 
 | # | Slide | Approx. | Presenter cue |
 |---:|---|---:|---|
-| 1 | Title | 0:30 | Group 9. Point at the live-demo cue: the real app takes over at slide 12's cue. |
-| 2 | The idea: LALR(1)'s position | 1:15 | SLR / LALR / CLR: same LR parser, different lookahead precision. |
-| 3 | Grammar (a) and its LR(0) automaton | 1:00 | 10 LR(0) states, 14 canonical states; state 4 holds the future conflict. |
-| 4 | The propagation algorithm | 1:15 | Seed `$`, probe with `#`, classify spontaneous vs propagated edges, iterate. |
-| 5 | Interactive propagation example | 2:00 | Click **Next / Back / Reset** and step 0–6; end on states 1, 4, and 6. |
-| 6 | One `=` cell, two answers | 1:00 | SLR's `FOLLOW(R)` produces `s8, r5`; LALR's propagated set removes it. |
-| 7 | Grammar (b): same core, different contexts | 1:00 | The two `c` contexts push `d`/`e` in opposite patterns. |
-| 8 | Interactive CLR-vs-LALR merge | 2:00 | Toggle **CLR(1)** and **LALR(1)**; watch 14 → 13 states and 0 → 2 conflicts. |
-| 9 | Yacc and Bison | 1:00 | LALR(1) is Bison's default; conflicts are reported and resolved differently there. |
-| 10 | Application design | 1:15 | Headless Java core, Swing/FlatLaf workbench, eight phases. |
-| 11 | GUI walkthrough | 1:00 | Click the four phase tabs to switch the real captures. |
-| 12 | Live demo + parser trace | 2:15 | Give the live-demo cue first; use the precomputed trace as the fallback. |
-| 13 | Results: counts and 26 cases | 2:00 | Point out blocked ≠ rejected; filter the Appendix B cases by grammar. |
-| 14 | Limitations | 0:45 | Scope decisions, not bugs. |
-| 15 | Conclusion and Q&A | 0:30 | Three takeaways, then questions/live walkthrough. |
+| 1 | Title | 0:20 | Implementation talk; title-slide live-demo cue. |
+| 2 | Data flow from grammar input to parse tree | 0:55 | `MainFrame` / `AnalysisPanel` entry, the two result objects, and the phase fan-out. |
+| 3 | `GrammarReader`: recursive-descent front end | 0:45 | Line tokenization, alternatives, validation, diagnostics. |
+| 4 | `FirstFollow`: nullable, FIRST, and FOLLOW | 0:40 | Fixed points and `firstOfSuffixWithLookahead`. |
+| 5 | `Lr0Automaton`: closure, kernels, and GOTO | 0:45 | BFS construction, interned closures, and the absence of lookaheads. |
+| 6 | `LalrLookaheads`: lookahead propagation | 1:00 | Seed, dummy `#`, spontaneous/propagating edges, fixed point, `buildAllLookaheads`. |
+| 7 | Grammar (a): propagation from state 0 to state 1 | 1:35 | Interactive step-through; active pseudocode line and closure groups. |
+| 8 | Canonical LR(1) states and the display-only merge map | 1:30 | CLR/LALR toggle and the grammar (b) reduce/reduce cells. |
+| 9 | `ParsingTableBuilder`: three table constructions | 0:55 | SLR/LALR/CLR state and reduce-lookahead sources; conflict storage. |
+| 10 | `Parser.parseTokens`: the shift/reduce loop | 1:30 | Trace controls and pseudocode line highlighting. |
+| 11 | `ParseTree` construction | 0:45 | Token, Internal, and Epsilon nodes; `ParseResult`. |
+| 12 | UI event and render flow | 2:40 | SwingWorker, `applyOutcome`, phase panels, canvases; includes the live-demo allocation. |
+| 13 | Application phases | 0:35 | Gallery tabs for Grammar, LALR Item Sets, Tables, and Parse. |
+| 14 | Verification: tests and invariants | 0:55 | 29 headless tests, invariants, and the external Xvfb checks. |
+| 15 | Reference counts and Appendix B outcomes | 1:15 | Grammar a–d filters; 78 expected outcomes match. |
+| 16 | LALR(1) in Yacc and Bison | 0:35 | Bison's default LALR construction and conflict policy. |
+| 17 | Limitations | 0:30 | Grammar language, conflicts, propagation-vs-merge scope, persistence, verification. |
+| 18 | Conclusion | 0:20 | Implementation conclusions, poster link, and questions. |
 
-The overview (`O`) displays the same titles and timings and calculates the total.
+The overview mirrors these titles, summaries, and durations and computes the total.
 
-## Interactive demos
+## Interactive components
 
-All three required demos use **precomputed data** from `data.js` and are covered by
-the reference values in `docs/SPEC.md`:
+- **Propagation (slide 7).** `Back`, `Next`, `Reset`, or the numbered steps move
+  through the seven Appendix A.2/A.3 stages. The active pseudocode line, current
+  closure group, and final-lookahead rows advance together. The final table shows
+  grammar (a) state 1 `{=, $}`, state 4 `{$}`, and state 6 `{=, $}`. The dummy `#`
+  does not appear in any final set. Future closure groups are dimmed rather than
+  removed so the layout does not jump.
+- **CLR/LALR merge (slide 8).** The default view is LALR(1). Toggling `CLR(1)` shows
+  canonical states 4 and 7, which share the LR(0) core `{[A → c •], [B → c •]}` but
+  have opposite lookahead assignments. In LALR mode the conflict table is rebuilt
+  from `D.merge`, showing `d` and `e` with `r5, r6`. The merge map is explicitly
+  labelled display-only; the LALR tables are built from propagated lookahead sets.
+- **Parser trace (slide 10).** The trace controls are below the pseudocode block:
+  `Back`, `Play`/`Pause`, `Next`, `Reset`, and a speed selector. A row in the trace
+  table can be clicked directly. The current action's pseudocode branch is
+  highlighted: accept lines, error lines, shift lines, or reduce lines. The table
+  follows Appendix A.4 and the accept row appears at step 7. The canonical
+  configuration shows the state/symbol stack, remaining input, action, top state,
+  lookup, and GOTO.
+- **Appendix B filters (slide 15).** Grammar buttons a–d select the corresponding
+  subset of the 26-case matrix; inputs, validity, and all three mode outcomes are
+  shown, with `blocked` visually distinguished.
+- **Screenshot gallery (slide 13).** Four tabs switch between the Grammar, LALR Item
+  Sets, Tables, and Parse captures. The Item Sets caption names the I-state notation
+  (`I1,9`) and the canonical constituents.
+- **Overview/help (all slides).** The overview lists all 18 slides and the computed
+  total. Help documents navigation, the demos, the live demonstration, and the
+  font/icon notices.
 
-- **Slide 5 — propagation example (grammar a).** Use **Back / Next / Reset** or the
-  seven step dots. Future steps are dimmed rather than removed, so the layout does
-  not jump. The final state shows state 1's `{=, $}`, state 4's `{$}`, and state 6's
-  `{=, $}`. Source: Appendix A.2 and A.3.
-- **Slide 8 — CLR vs LALR merge (grammar b).** Toggle **CLR(1)** / **LALR(1)**. In CLR
-  mode, states 4 and 7 each have one reduction per cell. In LALR mode they merge into
-  state 4, both lookahead sets become `{d, e}`, and cells `d` and `e` hold `r5, r6`.
-  Source: §11.2 and Appendix B; the CLR 4/7 split was verified against the canonical
-  automaton in the application core.
-- **Slide 12 — parser trace (grammar a, `id = id`).** **Play/Pause**, **Next**,
-  **Back**, **Reset**, change speed, or click a trace row. Step 0 is the initial
-  configuration; reaching step 7 (`accept`) reveals the parse tree. The table and
-  tree are exactly Appendix A.4.
+Motion follows the algorithm: the propagation and parser demos combine pseudocode
+line highlighting with state data; the slide change is a short opacity transition.
+`prefers-reduced-motion` reduces all CSS transitions and animations to effectively
+zero. Playback is never started automatically.
 
-Additional click interactions: the screenshot gallery tabs on slide 11, the grammar
-filters on slide 13, the reveal sequence on slides 2, 4, 6, and 7, and the overview.
-Motion respects `prefers-reduced-motion`.
+## Application screenshots
 
-## GUI screenshots
+The gallery and the UI-flow slide use real captures copied from `docs/screenshots/`.
+Those source files are left untouched.
 
-The gallery on slide 11 uses four real captures of the running application, copied
-from `docs/screenshots/`:
-
-| File in `assets/screenshots/` | Source in `docs/screenshots/` | Phase shown |
+| File in `assets/screenshots/` | Source in `docs/screenshots/` | Use |
 |---|---|---|
-| `lalr-ui-grammar.png` | `02-sample-a-grammar.png` | Grammar: sample (a), diagnostics, augmented grammar |
-| `lalr-ui-itemsets.png` | `05b-sample-a-lalr-merge.png` | Item Sets: LALR(1) merge view with I1,9 and canonical constituents |
-| `lalr-ui-tables.png` | `12-sample-b-tables-lalr-conflicts.png` | Tables: grammar (b) LALR(1) with the two conflicts |
-| `lalr-ui-parse.png` | `09-sample-a-parse-reduce.png` | Parse: trace for `id = id` at a reduce step |
+| `lalr-ui-grammar.png` | `02-sample-a-grammar.png` | Gallery: Grammar |
+| `lalr-ui-itemsets.png` | `05b-sample-a-lalr-merge.png` | Gallery: LALR(1) Item Sets with I-state names |
+| `lalr-ui-tables.png` | `12-sample-b-tables-lalr-conflicts.png` | Gallery: Tables, grammar (b) conflicts |
+| `lalr-ui-parse.png` | `09-sample-a-parse-reduce.png` | Gallery: Parse trace |
+| `lalr-ui-parse-tree.png` | `10-sample-a-parse-tree.png` | UI flow slide: Parse Tree after accept |
 
-All four are 1360×900 captures. Slide 11's header describes them as captures from the
-running application, and the "Grammar" tab is the default gallery view. The
-filenames are stable so the lead can replace them later without changing the
-gallery markup.
+The filenames above are stable. The gallery labels and captions are defined in
+`initGallery()` in `deck.js`; the image path and original caption remain in
+`D.gallery`. If a capture is replaced, keep the same filename and approximately the
+same 1360×900 aspect ratio. The gallery frame uses square corners and displays the
+image without cropping.
 
-If you capture updated screenshots later:
+## Visual language and typography
 
-1. Replace the matching PNG in `assets/screenshots/` (keeping the same filename is
-   easiest), or add a new filename and update the corresponding `<img>` `src` and
-   `alt` in `index.html`.
-2. Update the `file` label for that entry in `D.gallery` in `data.js` if the filename
-   changes.
-3. Keep a roughly 3:2 aspect ratio if possible; the gallery frame uses
-   `object-fit: contain`, so other ratios are displayed without cropping but with
-   extra margin.
+### Surface and corners
 
-Other captures in `docs/screenshots/` (startup, FIRST, LR(0)/CLR(1) item sets,
-light/dark themes, other
-tables, accepted parse, parse tree, compare, and the blocked grammar (b) parse) are
-available if you want to add more images to the deck later.
+- White slide surface (`#ffffff`), dark ink (`#111111`), gray secondary text, and thin
+  gray rules. No paper texture, colored bands, decorative title art, gradients,
+  glows, or shadows.
+- `* { border-radius: 0 !important; }` forces square corners on every rectangular
+  container, button, tab, table, code panel, overlay, screenshot frame, and diagram
+  box. There are no rounded rectangles.
+- The muted pastel palette (blue, sage, lavender, peach, butter, rose) is confined to
+  the data-flow diagram, state cards, stack/input chips, conflict/active-row
+  highlights, and pseudocode line highlights. Chrome remains white/gray.
+- No decorative icons are rendered. Functional controls are text buttons. The
+  vendored Lucide assets and licenses remain under `assets/icons/`.
 
-## Typography and fonts
+### Type scale at the 1600×900 stage
 
-### Academic-paper theme
+- Slide title: 42px; title slide: 70px.
+- Body/lead: 26–28px; table data: approximately 19–20px; captions: 18px.
+- Code and pseudocode: 20px; inline Java identifiers use at least 20px.
+- The fixed 1600×900 stage scales uniformly to the viewport. Text and code were
+  checked for clipping at both 1600×900 and 1366×768.
 
-The deck deliberately avoids dark/neon styling:
+### Fonts and licenses
 
-- warm paper background (`#f4efe4`), ink text (`#24211c`), and thin paper rules;
-- restrained pastel fills for figures, cards, charts, and demo states: dusty blue,
-  sage, lavender, peach, rose, and butter;
-- flat surfaces with no decorative gradients, gradients-as-text, glows, or
-  backdrop blurs;
-- serif titles, body copy, labels, and tables; math typeset in STIX Two Math;
-- slide transitions and stepwise reveals remain, while purely decorative pulses
-  and floating motions are removed.
+- **STIX Two Text** (Regular, Italic, SemiBold, SemiBoldItalic, Bold, BoldItalic) and
+  **STIX Two Math** (Regular) are bundled from the local STIX Two distribution.
+  Their license is [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt); attribution is in
+  [`assets/fonts/NOTICE.md`](assets/fonts/NOTICE.md). Source:
+  <https://github.com/stipub/stixfonts>.
+- **Geist Mono 1.10.0** (Regular, Medium, SemiBold, Bold) is copied unmodified from
+  the application's `src/main/resources/fonts/` directory. Its license is
+  [`assets/fonts/Geist-OFL.txt`](assets/fonts/Geist-OFL.txt). Source:
+  <https://github.com/vercel/geist-font>.
+- The fonts are declared with local `@font-face` rules. There are no web-font URLs,
+  CDNs, or remote font services.
+- Grammar items, lookahead sets, parser configurations, and tree labels use local
+  HTML/CSS and STIX Two Math. No MathJax or other math library is used.
+- The application's Lucide icon set and its ISC/MIT license/attribution are retained
+  under [`assets/icons/`](assets/icons/); the deck does not reference those icons.
 
-The theme is defined in the final “ACADEMIC PAPER THEME” block of `styles.css`,
-layered after the layout and interaction rules. The existing measurement/ordering
-of the 15 slides is retained.
+## Data provenance and verification
 
-### Bundled STIX fonts
+### Demo data
 
-The following official STIX Two files are copied unmodified from the local STIX
-Two static OTF distribution into [`assets/fonts/`](assets/fonts/):
+All demo values are fixed, precomputed arrays in `data.js`:
 
-- `STIXTwoText-Regular.otf`, `STIXTwoText-Italic.otf`
-- `STIXTwoText-SemiBold.otf`, `STIXTwoText-SemiBoldItalic.otf`
-- `STIXTwoText-Bold.otf`, `STIXTwoText-BoldItalic.otf`
-- `STIXTwoMath-Regular.otf`
+- `D.propagation.steps`: seven grammar-(a) stages from Appendix A.2/A.3.
+- `D.trace`: the eight-row LALR(1) trace for `id = id` from Appendix A.4, with the
+  reference tree shape.
+- `D.merge`: grammar-(b) canonical states 4 and 7 and merged LALR state 4, plus the
+  conflict cells and verdicts from §11.2/Appendix B.
+- `D.cases` and `D.summary`: all 26 Appendix B cases and the mode totals.
+- `D.gallery`: the four gallery captures and their original metadata.
 
-They are declared with local `@font-face` rules at the top of `styles.css`, so the
-deck works from `file://` with **no font CDN or runtime network request**. STIX Two
-Text is the primary face for titles, body copy, labels, tables, and UI chrome;
-STIX Two Math is used for grammar items, lookahead sets, formulas, traces, and
-other mathematical notation. Nonterminals are set in italic STIX Two Text.
-Displayed code listings and the parse-tree outline use a local system monospace
-stack for alignment; that stack is not bundled and does not require a network.
+The deck adds presentation text and line/highlight mappings in `deck.js`; it does not
+recompute grammar, FIRST/FOLLOW, automata, tables, or parses at runtime. The
+application remains the authoritative parser.
 
-STIX Two was created by the STIX Fonts Project Authors (https://github.com/stipub/stixfonts);
-STIX Fonts™ is a trademark of The Institute of Electrical and Electronics
-Engineers, Inc. The fonts are licensed under the **SIL Open Font License,
-Version 1.1**. The full license and attribution are in
-[`assets/fonts/OFL.txt`](assets/fonts/OFL.txt) and
-[`assets/fonts/NOTICE.md`](assets/fonts/NOTICE.md).
+### Verification performed on this deck
 
-### Icons
+Using headless Chromium (Playwright core, local Chromium shell) at **1600×900** and
+**1366×768**:
 
-- Icons are **Lucide 1.94.0**, downloaded at authoring time from
-  `lucide-static@1.94.0/icons/`. They are vendored in `assets/icons/`; the license is
-  in [`assets/icons/LICENSE`](assets/icons/LICENSE) and the attribution/version note
-  is in [`assets/icons/NOTICE.md`](assets/icons/NOTICE.md). Lucide is ISC-licensed,
-  with the Feather-derived icons covered by the MIT notice in the same license file.
-- The icons used at runtime are inline SVG `<symbol>` copies embedded in
-  `index.html`; there are no icon CDN links or network requests.
-- Grammar rules and items are rendered as local HTML/CSS and inline SVG text; there
-  is no MathJax or other math library.
+- all 18 slides, with no active-slide overflow and no clipped code-block lines;
+- all three fonts loaded from local files; no console errors and no non-file network
+  requests;
+- keyboard navigation, footer navigation, click-to-advance, overview, help, deep
+  links, and overlay close behavior;
+- propagation steps 0–6, Reset, final state 1/4/6 values;
+- CLR/LALR toggle and rebuilt conflict table;
+- parser trace Back/Next/Reset/Play/Pause, speed, row jumps, and action-specific
+  pseudocode highlighting;
+- Appendix B grammar filters and empty-input display;
+- gallery tabs, image changes, and captions;
+- reduced-motion styles and initial deep-link loading;
+- a computed-style scan confirming no non-zero border radii, no box/text shadows,
+  no filters, and no gradient backgrounds on visible slide or chrome elements.
 
-## Data provenance and maintenance
+The application’s recorded verification remains:
 
-- **§11.2 counts and conflict cells:** slides 2, 3, 6, 8, and 13.
-- **Appendix A.2/A.3 lookaheads and propagation:** slide 5.
-- **Appendix A.4 trace and tree:** slide 12.
-- **Appendix B outcomes (26 cases):** slides 13 (all cases via grammar filters) and
-  the aggregated outcome bars.
-- **Samples:** `samples/a.bnf`, `samples/b.bnf`, `samples/cases.tsv`.
-- **GUI captures:** copied from `docs/screenshots/` into `assets/screenshots/` (slide 11).
-- Slide 9 cites the GNU Bison Manual, §5.8.1 “LR Table Construction”, and Aho et al.,
-  *Compilers: Principles, Techniques, and Tools*, §4.7.
+- `mvn -o -Dmaven.repo.local=.m2repository test`: **29 tests, 0 failures, 0 errors,
+  0 skipped**. This was rerun locally while preparing the deck.
+- **163** temporary Xvfb GUI checks (0 failures) in
+  [`docs/TEST-REPORT.md`](../docs/TEST-REPORT.md): file/tab behavior, parse and tree
+  controls, graph controls, themes, bundled fonts, I-state naming, math scaling, and
+  progress.
+- **78** expected Appendix B outcomes (26 cases × three modes) match the actual
+  outcomes; reference state/conflict counts are reproduced.
 
-The results slide reflects the **verified reference matrix** in `docs/SPEC.md`. If the
-final `docs/TEST-REPORT.md` records a different actual outcome, update `data.js`
-(`D.cases`, `D.summary`) and the static count table on slide 13 together. Keep all
-three modes' values consistent.
+## Maintenance notes
 
-To edit slides:
+- To edit a slide, change its `<section>` in `index.html`; keep the `data-title`,
+  `data-summary`, and `data-duration` attributes if the overview and timing total
+  should remain correct.
+- Demo line-highlighting maps are in `initPropDemo()` and `initTraceDemo()` in
+  `deck.js`. If lines are added/removed from the pseudocode blocks, update those maps.
+- The propagation captions, gallery labels/captions, and merge table rendering live in
+  `deck.js`; the underlying numeric data remains in `data.js`.
+- The overview is generated from all slides at boot. No slide list is duplicated in
+  JavaScript.
+- To replace screenshots, update the image file under `assets/screenshots/` and, if
+  the filename changes, the corresponding `D.gallery` entry in `data.js`. The gallery
+  labels and captions are local to `deck.js`.
+- The workflow poster link is relative to `slides/`: `../docs/lalr-workflow.pdf`.
+- The computed stage scale uses the viewport; the fixed stage size is 1600×900.
 
-1. Change the slide markup in `index.html`. Each `<section class="slide">` needs a
-   unique id and may carry `data-title`, `data-summary`, and `data-duration`.
-2. Add `data-reveal="0"`, `"1"`, … to elements that should appear in steps. The
-   slide's maximum reveal value is discovered automatically. If you add a step,
-   update the overview timing only if the duration changes.
-3. Re-run the deck and check the overview (`O`): it reads titles, summaries, and
-   durations from the sections.
-4. Keep the fixed 1600×900 canvas in mind. The deck scales uniformly to the window;
-   the 16:9 stage is letterboxed on other aspect ratios. If you enlarge copy, check
-   it at 1600×900 and in fullscreen so panels do not overflow.
+## Caveats
 
-## Browser and verification notes
+- The deck is a static presentation; its interactive data is precomputed, not a live
+  parser. The application demonstration is the authoritative live component.
+- At viewport heights of 820px or less, the overview omits short summaries (titles and
+  timings remain) so that all 18 cards fit. The 1600×900 overview shows them.
+- The gallery uses light-theme captures of the final application. Dark-theme captures
+  are present in `docs/screenshots/` but are not included in the gallery.
+- The closing slide is a questions slide; the live demonstration is cued by the title
+  slide and the help overlay and is allocated to the slide-12 block.
+- The deck is left uncommitted for the lead to review. Application source,
+  documentation, screenshots in `docs/`, and the POM are not modified by this work.
 
-- Runs offline from `file://`; uses only `index.html`, `styles.css`, `data.js`,
-  `deck.js`, the local icon files, and the local screenshot files. There are no
-  requests to external origins.
-- Tested in a modern Chromium engine at 1600×900 and 1366×768: all 15 slides,
-  local STIX font loading, keyboard navigation, propagation steps, the CLR/LALR
-  toggle, trace playback and accept/tree reveal, results filters, the screenshot
-  gallery, overview/help overlays, and deep links. No console errors and no
-  non-file requests were observed. The markup is standard and should work in
-  current Firefox and Safari as well; the stage scale is computed from
-  `window.innerWidth`/`innerHeight`.
-- The deck's interactive features need JavaScript (the `<noscript>` note says so).
-- This deck was authored for review; it is intentionally left uncommitted for the
-  lead to review and commit.
+The normative references are [`docs/SPEC.md`](../docs/SPEC.md) (§12.4 slide deck
+requirements), [`docs/TEST-REPORT.md`](../docs/TEST-REPORT.md), and the developer
+workflow poster at [`docs/lalr-workflow.pdf`](../docs/lalr-workflow.pdf).
