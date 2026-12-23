@@ -28,7 +28,7 @@ public final class LatexTableCellRenderer extends DefaultTableCellRenderer {
         JLabel label = (JLabel) super.getTableCellRendererComponent(
                 table, value, isSelected, hasFocus, row, column);
         if (value instanceof LatexCell cell) {
-            TeXIcon icon = Latex.icon(cell.tex(), size);
+            TeXIcon icon = Latex.icon(cell.tex(), size, label.getForeground());
             if (icon != null) {
                 label.setIcon(icon);
                 label.setText(null);

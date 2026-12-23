@@ -16,6 +16,7 @@ public final class Analyzer {
         Lr0Automaton lr0 = new Lr0Automaton(grammar);
         Lr1Automaton clr = new Lr1Automaton(grammar, firstFollow);
         LalrLookaheads lalr = new LalrLookaheads(grammar, lr0, firstFollow);
+        LalrMergeMap lalrMergeMap = new LalrMergeMap(lr0, clr);
 
         Map<ParsingMode, ParsingTable> tables = new EnumMap<>(ParsingMode.class);
         for (ParsingMode mode : ParsingMode.values()) {
@@ -27,6 +28,7 @@ public final class Analyzer {
                 lr0,
                 clr,
                 lalr,
+                lalrMergeMap,
                 tables,
                 new Comparison(tables));
     }

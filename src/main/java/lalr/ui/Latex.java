@@ -1,5 +1,6 @@
 package lalr.ui;
 
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -24,10 +25,17 @@ public final class Latex {
     }
 
     public static TeXIcon icon(String tex, float size) {
+        return icon(tex, size, null);
+    }
+
+    public static TeXIcon icon(String tex, float size, Color foreground) {
         try {
             TeXFormula formula = new TeXFormula(tex);
             TeXIcon icon = formula.createTeXIcon(TeXConstants.STYLE_DISPLAY, size);
             icon.setInsets(new java.awt.Insets(1, 1, 1, 1));
+            if (foreground != null) {
+                icon.setForeground(foreground);
+            }
             return icon;
         } catch (Throwable failure) {
             return null;
@@ -98,7 +106,56 @@ public final class Latex {
     }
 
     public static String transition(Symbol symbol, int targetState) {
-        return "\\text{on }" + symbol(symbol) + "\\;\\rightarrow\\;\\text{state }" + targetState;
+        return transition(symbol, stateName(targetState));
+    }
+
+    public static String transition(Symbol symbol, String targetTex) {
+        return "\\text{on }" + symbol(symbol) + "\\;\\rightarrow\\;" + targetTex;
+    }
+
+    public static String stateName(int stateId) {
+        return stateName(List.of(stateId));
+    }
+
+    public static String stateName(List<Integer> stateIds) {
+        StringBuilder builder = new StringBuilder("I_{");
+        for (int i = 0; i < stateIds.size(); i++) {
+            if (i > 0) {
+                builder.append(',');
+            }
+            builder.append(stateIds.get(i));
+        }
+        return builder.append('}').toString();
+    }
+
+    public static String stateNameBold(int stateId) {
+        return stateNameBold(List.of(stateId));
+    }
+
+    public static String stateNameBold(List<Integer> stateIds) {
+        StringBuilder builder = new StringBuilder("\\boldsymbol{I}_{");
+        for (int i = 0; i < stateIds.size(); i++) {
+            if (i > 0) {
+                builder.append(',');
+            }
+            builder.append(stateIds.get(i));
+        }
+        return builder.append('}').toString();
+    }
+
+    public static String stateNamePlain(int stateId) {
+        return stateNamePlain(List.of(stateId));
+    }
+
+    public static String stateNamePlain(List<Integer> stateIds) {
+        StringBuilder builder = new StringBuilder("I");
+        for (int i = 0; i < stateIds.size(); i++) {
+            if (i > 0) {
+                builder.append(',');
+            }
+            builder.append(stateIds.get(i));
+        }
+        return builder.toString();
     }
 
     public static String text(String value) {

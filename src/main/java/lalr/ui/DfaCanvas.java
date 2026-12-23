@@ -29,7 +29,7 @@ import javax.swing.UIManager;
 import org.scilab.forge.jlatexmath.TeXIcon;
 
 final class DfaCanvas extends PanZoomCanvas {
-    record Node(int id, String title, List<LatexCell> labels) {
+    record Node(int id, LatexCell title, List<LatexCell> labels) {
     }
 
     record Edge(int source, int target, LatexCell label) {
@@ -40,13 +40,20 @@ final class DfaCanvas extends PanZoomCanvas {
 
     private static final class NodeVisual {
         final Node node;
+        final LabelVisual title;
         final List<LabelVisual> labels;
         final double width;
         final double height;
         Rectangle2D.Double bounds;
 
-        NodeVisual(Node node, List<LabelVisual> labels, double width, double height) {
+        NodeVisual(
+                Node node,
+                LabelVisual title,
+                List<LabelVisual> labels,
+                double width,
+                double height) {
             this.node = node;
+            this.title = title;
             this.labels = labels;
             this.width = width;
             this.height = height;
@@ -107,9 +114,6 @@ final class DfaCanvas extends PanZoomCanvas {
         visuals.clear();
         adjacency.clear();
         edgeIcons.clear();
-        for (Edge edge : edges) {
-            edgeIcons.put(edge, Latex.icon(edge.label().tex(), 12f));
-        }
         selectedId = -1;
         setContentBounds(new Rectangle2D.Double(0, 0, 1, 1));
         repaint();
@@ -156,8 +160,12 @@ final class DfaCanvas extends PanZoomCanvas {
             List<LabelVisual> labels = new ArrayList<>();
             double maxLabelWidth = 0;
             double labelHeight = 0;
+            Color textColor = UIManager.getColor("Label.foreground");
+            if (textColor == null) {
+                textColor = Color.BLACK;
+            }
             for (LatexCell cell : node.labels()) {
-                TeXIcon icon = Latex.icon(cell.tex(), 13f);
+                TeXIcon icon = Latex.icon(cell.tex(), 13f, textColor);
                 int width;
                 int height;
                 if (icon != null) {
@@ -171,11 +179,30 @@ final class DfaCanvas extends PanZoomCanvas {
                 maxLabelWidth = Math.max(maxLabelWidth, width);
                 labelHeight += height + 3;
             }
-            double titleWidth = titleMetrics.stringWidth(node.title());
+            TeXIcon titleIcon = Latex.icon(node.title().tex(), 14f, textColor);
+            int titleWidth;
+            int titleHeight;
+            if (titleIcon != null) {
+                titleWidth = titleIcon.getIconWidth();
+                titleHeight = titleIcon.getIconHeight();
+            } else {
+                titleWidth = titleMetrics.stringWidth(node.title().fallback());
+                titleHeight = titleMetrics.getHeight();
+            }
+            LabelVisual title = new LabelVisual(
+                    titleIcon, node.title().fallback(), titleWidth, titleHeight);
             double contentWidth = Math.max(titleWidth, maxLabelWidth);
             double width = Math.max(120, contentWidth + 24);
-            double height = titleMetrics.getHeight() + 10 + labelHeight + 16;
-            visuals.put(node.id(), new NodeVisual(node, labels, width, height));
+            double height = titleHeight + 10 + labelHeight + 16;
+            visuals.put(node.id(), new NodeVisual(node, title, labels, width, height));
+        }
+
+        Color edgeTextColor = UIManager.getColor("Label.foreground");
+        if (edgeTextColor == null) {
+            edgeTextColor = Color.BLACK;
+        }
+        for (Edge edge : edges) {
+            edgeIcons.put(edge, Latex.icon(edge.label().tex(), 12f, edgeTextColor));
         }
 
         Map<Integer, List<NodeVisual>> layers = new LinkedHashMap<>();
@@ -244,16 +271,22 @@ final class DfaCanvas extends PanZoomCanvas {
             graphics.draw(shape);
             graphics.setStroke(new BasicStroke(1.0f));
 
-            graphics.setFont(titleFont);
-            graphics.setColor(textColor);
-            FontMetrics titleMetrics = graphics.getFontMetrics();
-            graphics.drawString(
-                    visual.node.title(),
-                    (float) (bounds.x + 12),
-                    (float) (bounds.y + 8 + titleMetrics.getAscent()));
+            LabelVisual title = visual.title;
+            if (title.icon != null) {
+                title.icon.paintIcon(
+                        this, graphics, (int) (bounds.x + 12), (int) (bounds.y + 8));
+            } else {
+                graphics.setFont(titleFont);
+                graphics.setColor(textColor);
+                FontMetrics titleMetrics = graphics.getFontMetrics();
+                graphics.drawString(
+                        title.fallback,
+                        (float) (bounds.x + 12),
+                        (float) (bounds.y + 8 + titleMetrics.getAscent()));
+            }
 
             graphics.setFont(labelFont);
-            double y = bounds.y + 8 + titleMetrics.getHeight() + 4;
+            double y = bounds.y + 8 + title.height + 4;
             for (LabelVisual label : visual.labels) {
                 if (label.icon != null) {
                     label.icon.paintIcon(this, graphics, (int) (bounds.x + 12), (int) y);

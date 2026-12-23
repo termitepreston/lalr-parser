@@ -12,6 +12,7 @@ public record AnalysisResult(
         Lr0Automaton lr0,
         Lr1Automaton clr,
         LalrLookaheads lalr,
+        LalrMergeMap lalrMergeMap,
         Map<ParsingMode, ParsingTable> tables,
         Comparison comparison) {
     public AnalysisResult {
@@ -22,4 +23,3 @@ public record AnalysisResult(
         return tables.get(mode);
     }
 }
-

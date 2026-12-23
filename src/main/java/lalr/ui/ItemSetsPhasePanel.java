@@ -2,6 +2,7 @@ package lalr.ui;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -11,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -33,11 +35,13 @@ import lalr.core.analysis.Lr0State;
 import lalr.core.analysis.Lr1Item;
 import lalr.core.analysis.Lr1State;
 import lalr.core.grammar.Symbol;
+import lalr.core.grammar.Terminal;
 
 final class ItemSetsPhasePanel extends JPanel {
     private enum ViewType {
         LR0("LR(0) kernels"),
-        CLR1("CLR(1) items");
+        CLR1("CLR(1) items"),
+        LALR1("LALR(1) items");
 
         private final String label;
 
@@ -82,8 +86,6 @@ final class ItemSetsPhasePanel extends JPanel {
 
         stateList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         stateList.setCellRenderer(new StateCellRenderer());
-        stateList.setSelectionBackground(new java.awt.Color(207, 226, 247));
-        stateList.setSelectionForeground(javax.swing.UIManager.getColor("List.foreground"));
         stateList.setFixedCellHeight(-1);
         JScrollPane stateScroll = new JScrollPane(stateList);
         stateScroll.setPreferredSize(new Dimension(290, 400));
@@ -171,12 +173,13 @@ final class ItemSetsPhasePanel extends JPanel {
         if (analysis == null) {
             return;
         }
-        showClosure.setVisible(viewType == ViewType.LR0);
-        showClosure.setEnabled(viewType == ViewType.LR0);
+        boolean closureOption = viewType != ViewType.CLR1;
+        showClosure.setVisible(closureOption);
+        showClosure.setEnabled(closureOption);
         stateModel.clear();
-        int count = viewType == ViewType.LR0
-                ? analysis.lr0().stateCount()
-                : analysis.clr().stateCount();
+        int count = viewType == ViewType.CLR1
+                ? analysis.clr().stateCount()
+                : analysis.lr0().stateCount();
         for (int i = 0; i < count; i++) {
             stateModel.addElement(i);
         }
@@ -192,28 +195,35 @@ final class ItemSetsPhasePanel extends JPanel {
     private void rebuildGraph() {
         List<DfaCanvas.Node> nodes = new ArrayList<>();
         List<DfaCanvas.Edge> edges = new ArrayList<>();
-        if (viewType == ViewType.LR0) {
-            for (Lr0State state : analysis.lr0().states()) {
-                nodes.add(new DfaCanvas.Node(
-                        state.id(),
-                        "State " + state.id(),
-                        labelsForLr0(state.kernelItems(), GRAPH_ITEM_LIMIT)));
-                addEdges(state.transitions(), state.id(), edges);
-            }
-        } else {
+        if (viewType == ViewType.CLR1) {
             for (Lr1State state : analysis.clr().states()) {
                 List<Lr0Item> coreKernel = state.coreItems().stream()
                         .filter(item -> item.dot() > 0 || item.production().isAugmented())
                         .toList();
                 nodes.add(new DfaCanvas.Node(
                         state.id(),
-                        "State " + state.id(),
+                        stateNameCell(List.of(state.id())),
                         labelsForLr0(coreKernel, GRAPH_ITEM_LIMIT)));
+                addEdges(state.transitions(), state.id(), edges);
+            }
+        } else {
+            for (Lr0State state : analysis.lr0().states()) {
+                List<Integer> stateIds = viewType == ViewType.LALR1
+                        ? analysis.lalrMergeMap().canonicalStates(state.id())
+                        : List.of(state.id());
+                nodes.add(new DfaCanvas.Node(
+                        state.id(),
+                        stateNameCell(stateIds),
+                        labelsForLr0(state.kernelItems(), GRAPH_ITEM_LIMIT)));
                 addEdges(state.transitions(), state.id(), edges);
             }
         }
         graphCanvas.setGraph(nodes, edges, 0, this::selectStateFromGraph);
         graphCanvas.selectNode(selectedState);
+    }
+
+    private LatexCell stateNameCell(List<Integer> stateIds) {
+        return new LatexCell(Latex.stateNameBold(stateIds), Latex.stateNamePlain(stateIds));
     }
 
     private void addEdges(
@@ -265,32 +275,52 @@ final class ItemSetsPhasePanel extends JPanel {
             detailPanel.repaint();
             return;
         }
-        JLabel title;
+        List<Integer> displayIds;
         List<LatexCell> items = new ArrayList<>();
         List<TransitionDisplay> transitions = new ArrayList<>();
+        String modeLabel;
         if (viewType == ViewType.LR0) {
             Lr0State state = analysis.lr0().state(selectedState);
-            title = new JLabel("State " + selectedState + " — complete LR(0) item set");
+            displayIds = List.of(selectedState);
+            modeLabel = "LR(0)";
             for (Lr0Item item : state.items()) {
                 items.add(new LatexCell(Latex.item(item), item.display()));
             }
             for (Map.Entry<Symbol, Lr0State> entry : state.transitions().entrySet()) {
-                transitions.add(new TransitionDisplay(entry.getKey(), entry.getValue().id()));
+                transitions.add(new TransitionDisplay(
+                        entry.getKey(), List.of(entry.getValue().id())));
             }
-        } else {
+        } else if (viewType == ViewType.CLR1) {
             Lr1State state = analysis.clr().state(selectedState);
-            title = new JLabel("State " + selectedState + " — complete CLR(1) item set");
+            displayIds = List.of(selectedState);
+            modeLabel = "CLR(1)";
             for (Lr1Item item : state.items()) {
                 items.add(new LatexCell(Latex.item(item), item.display()));
             }
             for (Map.Entry<Symbol, Lr1State> entry : state.transitions().entrySet()) {
-                transitions.add(new TransitionDisplay(entry.getKey(), entry.getValue().id()));
+                transitions.add(new TransitionDisplay(
+                        entry.getKey(), List.of(entry.getValue().id())));
+            }
+        } else {
+            Lr0State state = analysis.lr0().state(selectedState);
+            displayIds = analysis.lalrMergeMap().canonicalStates(selectedState);
+            modeLabel = "LALR(1)";
+            for (Lr1Item item : lalrItems(selectedState, true)) {
+                items.add(new LatexCell(Latex.item(item), item.display()));
+            }
+            for (Map.Entry<Symbol, Lr0State> entry : state.transitions().entrySet()) {
+                transitions.add(new TransitionDisplay(
+                        entry.getKey(),
+                        analysis.lalrMergeMap().canonicalStates(entry.getValue().id())));
             }
         }
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 14f));
-        title.setAlignmentX(Component.LEFT_ALIGNMENT);
-        detailPanel.add(title);
+        addDetailHeading(displayIds, modeLabel);
         detailPanel.add(Box.createVerticalStrut(6));
+        LatexCell mapping = mappingCell(displayIds);
+        LatexLabel mappingLabel = new LatexLabel(mapping.tex(), mapping.fallback(), 13f);
+        mappingLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        detailPanel.add(mappingLabel);
+        detailPanel.add(Box.createVerticalStrut(8));
         for (LatexCell cell : items) {
             LatexLabel label = new LatexLabel(cell.tex(), cell.fallback(), 14f);
             label.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -309,8 +339,11 @@ final class ItemSetsPhasePanel extends JPanel {
         } else {
             for (TransitionDisplay transition : transitions) {
                 LatexLabel label = new LatexLabel(
-                        Latex.transition(transition.symbol(), transition.targetState()),
-                        "on " + transition.symbol().name() + " → state " + transition.targetState(),
+                        Latex.transition(
+                                transition.symbol(),
+                                Latex.stateName(transition.targetStateIds())),
+                        "on " + transition.symbol().name() + " → "
+                                + Latex.stateNamePlain(transition.targetStateIds()),
                         13f);
                 label.setAlignmentX(Component.LEFT_ALIGNMENT);
                 detailPanel.add(label);
@@ -318,6 +351,66 @@ final class ItemSetsPhasePanel extends JPanel {
         }
         detailPanel.revalidate();
         detailPanel.repaint();
+    }
+
+    private void addDetailHeading(List<Integer> stateIds, String modeLabel) {
+        JPanel headingPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        headingPanel.setOpaque(false);
+        headingPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        LatexLabel stateLabel = new LatexLabel(
+                Latex.stateNameBold(stateIds), Latex.stateNamePlain(stateIds), 16f);
+        JLabel suffix = new JLabel("— complete " + modeLabel + " item set");
+        suffix.setFont(suffix.getFont().deriveFont(Font.BOLD, 14f));
+        headingPanel.add(stateLabel);
+        headingPanel.add(suffix);
+        detailPanel.add(headingPanel);
+    }
+
+    private LatexCell mappingCell(List<Integer> stateIds) {
+        String prefix;
+        List<Integer> targetIds;
+        if (viewType == ViewType.LR0) {
+            prefix = "LALR(1) state ";
+            targetIds = analysis.lalrMergeMap().canonicalStates(selectedState);
+        } else if (viewType == ViewType.CLR1) {
+            int lalrState = analysis.lalrMergeMap().lalrStateOf(selectedState);
+            targetIds = analysis.lalrMergeMap().canonicalStates(lalrState);
+            prefix = targetIds.size() > 1
+                    ? "Merges into LALR(1) state "
+                    : "Corresponds to LALR(1) state ";
+        } else {
+            targetIds = stateIds;
+            prefix = targetIds.size() > 1
+                    ? "Merged from CLR(1) states "
+                    : "Corresponds to CLR(1) state ";
+        }
+        return mappingCell(prefix, targetIds);
+    }
+
+    private LatexCell mappingCell(String prefix, List<Integer> targetIds) {
+        StringBuilder tex = new StringBuilder(Latex.text(prefix));
+        StringBuilder plain = new StringBuilder(prefix);
+        for (int i = 0; i < targetIds.size(); i++) {
+            if (i > 0) {
+                tex.append(",\\;");
+                plain.append(", ");
+            }
+            tex.append(Latex.stateName(targetIds.get(i)));
+            plain.append(Latex.stateNamePlain(targetIds.get(i)));
+        }
+        return new LatexCell(tex.toString(), plain.toString());
+    }
+
+    private List<Lr1Item> lalrItems(int stateId, boolean closure) {
+        Lr0State state = analysis.lr0().state(stateId);
+        Iterable<Lr0Item> source = closure ? state.items() : state.kernelItems();
+        TreeSet<Lr1Item> result = new TreeSet<>();
+        for (Lr0Item item : source) {
+            for (Terminal lookahead : analysis.lalr().allLookaheadSet(stateId, item)) {
+                result.add(new Lr1Item(item, lookahead));
+            }
+        }
+        return new ArrayList<>(result);
     }
 
     private final class StateCellRenderer extends JPanel implements ListCellRenderer<Integer> {
@@ -336,12 +429,31 @@ final class ItemSetsPhasePanel extends JPanel {
                 boolean cellHasFocus) {
             removeAll();
             setBackground(isSelected ? list.getSelectionBackground() : list.getBackground());
-            JLabel heading = new JLabel("State " + value);
-            heading.setFont(heading.getFont().deriveFont(Font.BOLD));
-            heading.setForeground(isSelected ? list.getSelectionForeground() : list.getForeground());
+            Color foreground = isSelected ? list.getSelectionForeground() : list.getForeground();
+            List<Integer> displayIds = List.of(value);
+            if (analysis != null && viewType == ViewType.LALR1) {
+                displayIds = analysis.lalrMergeMap().canonicalStates(value);
+            }
+            LatexLabel heading = new LatexLabel(
+                    Latex.stateNameBold(displayIds), Latex.stateNamePlain(displayIds), 14f);
+            heading.setForeground(foreground);
             heading.setAlignmentX(Component.LEFT_ALIGNMENT);
             add(heading);
             if (analysis != null) {
+                if (viewType == ViewType.CLR1) {
+                    int lalrState = analysis.lalrMergeMap().lalrStateOf(value);
+                    List<Integer> lalrIds = analysis.lalrMergeMap().canonicalStates(lalrState);
+                    if (lalrIds.size() > 1) {
+                        LatexCell mapping = mappingCell(
+                                "Merges into LALR(1) state ", lalrIds);
+                        LatexLabel mappingLabel = new LatexLabel(
+                                mapping.tex(), mapping.fallback(), 12f);
+                        mappingLabel.setForeground(foreground);
+                        mappingLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+                        add(mappingLabel);
+                        add(Box.createVerticalStrut(2));
+                    }
+                }
                 List<LatexCell> cells = new ArrayList<>();
                 List<String> transitionSymbols = new ArrayList<>();
                 if (viewType == ViewType.LR0) {
@@ -352,9 +464,13 @@ final class ItemSetsPhasePanel extends JPanel {
                     for (Lr0Item item : items) {
                         cells.add(new LatexCell(Latex.item(item), item.display()));
                     }
-                } else {
+                } else if (viewType == ViewType.CLR1) {
                     Lr1State state = analysis.clr().state(value);
                     for (Lr1Item item : state.items()) {
+                        cells.add(new LatexCell(Latex.item(item), item.display()));
+                    }
+                } else {
+                    for (Lr1Item item : lalrItems(value, showClosure.isSelected())) {
                         cells.add(new LatexCell(Latex.item(item), item.display()));
                     }
                 }
@@ -362,13 +478,18 @@ final class ItemSetsPhasePanel extends JPanel {
                     for (Symbol symbol : analysis.lr0().state(value).transitions().keySet()) {
                         transitionSymbols.add(symbol.name());
                     }
-                } else {
+                } else if (viewType == ViewType.CLR1) {
                     for (Symbol symbol : analysis.clr().state(value).transitions().keySet()) {
+                        transitionSymbols.add(symbol.name());
+                    }
+                } else {
+                    for (Symbol symbol : analysis.lr0().state(value).transitions().keySet()) {
                         transitionSymbols.add(symbol.name());
                     }
                 }
                 for (LatexCell cell : cells) {
                     LatexLabel label = new LatexLabel(cell.tex(), cell.fallback(), 13f);
+                    label.setForeground(foreground);
                     label.setAlignmentX(Component.LEFT_ALIGNMENT);
                     add(label);
                     add(Box.createVerticalStrut(2));
@@ -378,15 +499,13 @@ final class ItemSetsPhasePanel extends JPanel {
                         ? "no transitions"
                         : "→ " + String.join(", ", transitionSymbols));
                 transitions.setAlignmentX(Component.LEFT_ALIGNMENT);
-                transitions.setForeground(isSelected
-                        ? list.getSelectionForeground()
-                        : javax.swing.UIManager.getColor("Label.disabledForeground"));
+                transitions.setForeground(foreground);
                 add(transitions);
             }
             return this;
         }
     }
 
-    private record TransitionDisplay(Symbol symbol, int targetState) {
+    private record TransitionDisplay(Symbol symbol, List<Integer> targetStateIds) {
     }
 }

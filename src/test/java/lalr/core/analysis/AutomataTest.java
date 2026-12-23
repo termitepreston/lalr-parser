@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -127,5 +128,54 @@ class AutomataTest {
                 }
             }
         }
+    }
+
+    @Test
+    void mergeMapGroupsCanonicalStatesByTheirLr0Core() {
+        for (String sample : new String[] {"a.bnf", "b.bnf", "c.bnf", "d.bnf"}) {
+            Grammar grammar = grammar(sample);
+            FirstFollow firstFollow = new FirstFollow(grammar);
+            Lr0Automaton lr0 = new Lr0Automaton(grammar);
+            Lr1Automaton lr1 = new Lr1Automaton(grammar, firstFollow);
+            LalrMergeMap mergeMap = new LalrMergeMap(lr0, lr1);
+
+            assertEquals(lr0.stateCount(), mergeMap.allGroups().size(),
+                    sample + " LALR state count");
+            for (Lr1State state : lr1.states()) {
+                int lalrState = mergeMap.lalrStateOf(state.id());
+                assertTrue(mergeMap.canonicalStates(lalrState).contains(state.id()),
+                        sample + " canonical state " + state.id());
+                assertEquals(Set.copyOf(state.coreItems()),
+                        Set.copyOf(lr0.state(lalrState).items()),
+                        sample + " core for canonical state " + state.id());
+            }
+        }
+
+        Grammar a = grammar("a.bnf");
+        FirstFollow aFirst = new FirstFollow(a);
+        LalrMergeMap aMap = new LalrMergeMap(new Lr0Automaton(a), new Lr1Automaton(a, aFirst));
+        assertEquals(List.of(1, 9), aMap.canonicalStates(1));
+        assertEquals(List.of(2, 10), aMap.canonicalStates(2));
+        assertEquals(List.of(6, 11), aMap.canonicalStates(6));
+        assertEquals(List.of(7, 13), aMap.canonicalStates(7));
+        assertEquals(4, aMap.allGroups().values().stream().filter(g -> g.size() > 1).count());
+
+        Grammar b = grammar("b.bnf");
+        FirstFollow bFirst = new FirstFollow(b);
+        LalrMergeMap bMap = new LalrMergeMap(new Lr0Automaton(b), new Lr1Automaton(b, bFirst));
+        assertEquals(List.of(4, 7), bMap.canonicalStates(4));
+        assertEquals(1, bMap.allGroups().values().stream().filter(g -> g.size() > 1).count());
+
+        Grammar c = grammar("c.bnf");
+        FirstFollow cFirst = new FirstFollow(c);
+        LalrMergeMap cMap = new LalrMergeMap(new Lr0Automaton(c), new Lr1Automaton(c, cFirst));
+        assertEquals(10, cMap.allGroups().values().stream().filter(g -> g.size() > 1).count());
+        assertEquals(List.of(1, 6), cMap.canonicalStates(1));
+        assertEquals(List.of(18, 21), cMap.canonicalStates(11));
+
+        Grammar d = grammar("d.bnf");
+        FirstFollow dFirst = new FirstFollow(d);
+        LalrMergeMap dMap = new LalrMergeMap(new Lr0Automaton(d), new Lr1Automaton(d, dFirst));
+        assertTrue(dMap.allGroups().values().stream().allMatch(g -> g.size() == 1));
     }
 }
