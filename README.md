@@ -94,6 +94,11 @@ handling.
 - [Interactive slide deck](slides/index.html) — open `slides/index.html` directly;
   it is static, local, and offline.
 
+## License
+
+This project is released under the **MIT + NO CLAUDE License (MITNC-1.0)**. See
+[`LICENSE`](LICENSE) for the full terms.
+
 ## Dependencies and licenses
 
 | Dependency | Version | Use | License |

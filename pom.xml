@@ -10,6 +10,14 @@
     <name>LALR(1) Parser</name>
     <description>Group 9 LALR(1) parser, analysis, and interactive simulation application</description>
 
+    <licenses>
+        <license>
+            <name>MIT + NO CLAUDE License (MITNC-1.0)</name>
+            <url>https://github.com/the-shop/mitnc</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -85,4 +93,3 @@
         </plugins>
     </build>
 </project>
-
