@@ -1,6 +1,6 @@
 # LALR(1) Parser — Test Report
 
-**Group 9** · **Date:** 2026-12-23
+**Group 9** · **Date:** 2026-12-24
 
 ## 1. Environment
 
@@ -16,6 +16,7 @@
 | JUnit Jupiter | 5.14.5 |
 | Bundled fonts | Inter 4.1, Geist Mono 1.10.0, STIX Two Math |
 | Display used for GUI verification | Xvfb virtual display, 1440×960×24 and 1440×1000×24 |
+| Portable build CI | GitHub Actions: `ubuntu-22.04`, `windows-latest`, Eclipse Temurin 21 |
 
 The Maven tests are headless; Maven Surefire is configured with
 `-Djava.awt.headless=true`. The real Swing application was run on the virtual
@@ -162,7 +163,34 @@ well.
 | No export, combined grammar/input file, or in-app test runner | Pass — file harness and menu/action review; the window has no such controls |
 | Empty input for (d) accepts in all modes; (a)/(b) expected blocking; invalid inputs reject in non-conflicted modes; (c)/(d) accept/reject | Pass — full Appendix B matrix above; `ParserTest` |
 
-## 6. Known limitations
+## 6. Portable-build verification
+
+The portable-build pipeline was exercised on the pre-release tag
+`v1.0.0-rc.1` in
+[GitHub Actions run 51517044484](https://github.com/termitepreston/lalr-parser/actions/runs/51517044484).
+The release job was intentionally skipped for this tag; the two build jobs both
+ran the Maven suite, built the artifacts, and smoke-tested them. The final
+`v1.0.0` release is produced from the same pipeline on a final tag.
+
+| Job | Runner | Result | Verification |
+|---|---|---|---|
+| Version | `ubuntu-latest` | pass | Read `1.0.0` from `pom.xml`; accepted the hyphenated tag as pre-release |
+| Windows x64 portable EXE | `windows-latest` | pass | 29 Maven tests; `jlink`/`jpackage` app-image with the `.ico`; Warp 1.3.0 single-file packer; the produced `.exe` started and remained running for the 15-second smoke window |
+| Linux x86_64 AppImage | `ubuntu-22.04` | pass | 29 Maven tests; `jlink`/`jpackage` app-image; `appimagetool` build; the AppImage remained alive for the 20-second Xvfb smoke window with `APPIMAGE_EXTRACT_AND_RUN=1` |
+| Publish GitHub release | `ubuntu-latest` | skipped | Release job requires a final tag without a hyphen |
+
+Local packaging checks on the Linux x86_64 development machine produced the same
+AppImage layout. The extracted AppDir contained the `AppRun` launcher, a
+`lalr-parser.desktop` entry, the 512 × 512 application icon, the bundled runtime's
+legal notices, `LICENSE`, and `THIRD-PARTY-NOTICES.md`. `X-AppImage-Version=1.0.0`
+was recorded in the desktop entry. The application started under Xvfb with
+`JAVA_HOME` unset and the window icon visible.
+
+The image-generation outputs are not committed; the workflow publishes them as
+release assets. Checksums are generated in the release job and published as
+`SHA256SUMS`.
+
+## 7. Known limitations
 
 These are scope or verification limitations, not regressions:
 
@@ -185,3 +213,9 @@ These are scope or verification limitations, not regressions:
 - Appearance changes (theme and font choices) are applied live and stored with Java
   Preferences. The verification sandbox could not lock the user-preferences store, so
   cross-restart persistence was not exercised.
+- The Windows and Linux portable artifacts are unsigned. Windows SmartScreen and
+  Linux desktop integration may warn; code signing and notarization are not part of
+  the pipeline.
+- The Windows portable build is a self-extracting wrapper; its extracted app-image
+  is cached per user. The Linux AppImage's normal launch uses FUSE 2, with an
+  extraction fallback when FUSE is unavailable.
