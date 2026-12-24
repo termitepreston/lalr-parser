@@ -121,6 +121,8 @@ final class UiSmokeTest {
         assertNotNull(getClass().getResource("/fonts/GeistMono-Regular.ttf"));
         assertNotNull(getClass().getResource("/fonts/STIXTwoMath-Regular.otf"));
         assertNotNull(getClass().getResource("/icons/lucide/play.svg"));
+        assertNotNull(getClass().getResource("/branding/lalr-parser-icon.png"));
+        assertNotNull(getClass().getResource("/branding/lalr-parser-icon.ico"));
         assertEquals(16, Icons.icon("play").getIconWidth());
     }
 

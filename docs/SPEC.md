@@ -1,14 +1,14 @@
 # Group 9 — LALR(1) Parser: Software Specification
 
-**Version:** 1.2  
-**Date:** 2026-12-23  
-**Status:** Approved for implementation; incorporates the issue-driven amendments for issues #1–#8
+**Version:** 1.3  
+**Date:** 2026-12-24  
+**Status:** Approved for implementation; incorporates the issue-driven amendments for issues #1–#9
 
-**Requirement source:** [Compiler Design - Initial Requirements.pdf](<Compiler Design - Initial Requirements.pdf>), plus the project owner's GitHub issues #1–#8 (2026-12-23)
+**Requirement source:** [Compiler Design - Initial Requirements.pdf](<Compiler Design - Initial Requirements.pdf>), plus the project owner's GitHub issues #1–#9 (2026-12-23–24)
 
 **Companion documents:** [GLOSSARY.md](../GLOSSARY.md), [ADR-0001](adr/0001-java-swing-flatlaf-stack.md), [ADR-0002](adr/0002-required-clr-comparison.md), [ADR-0003](adr/0003-appearance-and-fonts.md), [ADR-0004](adr/0004-lalr-merge-view.md)
 
-This specification is the agreed elaboration of the Group 9 assignment. It is normative for implementation and acceptance. It resolves the open details of the assignment; where a course-supplied "General Rules" document later defines a different grammar input format, that document takes precedence for the grammar format, and this specification must be updated accordingly. The project owner approved the consolidated design summary on 2026-12-18 and the issue-driven amendments on 2026-12-23; this document is its detailed elaboration.
+This specification is the agreed elaboration of the Group 9 assignment. It is normative for implementation and acceptance. It resolves the open details of the assignment; where a course-supplied "General Rules" document later defines a different grammar input format, that document takes precedence for the grammar format, and this specification must be updated accordingly. The project owner approved the consolidated design summary on 2026-12-18 and the issue-driven amendments on 2026-12-23 and 2026-12-24; this document is its detailed elaboration.
 
 The specification is a design document. It does not itself deliver the application source code, automated tests, user guide, test report, or slide deck.
 
@@ -59,6 +59,8 @@ The specification covers:
 - bundled fonts, the light/dark appearance system, the icon set, progress
   indicators, and the settings surface introduced by issues #4 and #7;
 - the I-state naming and CLR-to-LALR merge display introduced by issues #2 and #3;
+- portable Windows and Linux builds and their GitHub Releases distribution
+  introduced by issue #9;
 - file and editor behavior;
 - the architecture, dependencies, and non-functional requirements;
 - automated and manual verification;
@@ -1026,7 +1028,9 @@ The implementation deliverable is the Maven project described in §9: headless c
 
 A short user guide at `docs/USER-GUIDE.md` (and a concise quick start in `README.md`) MUST cover:
 
-1. prerequisites (Java 21+), build command (`mvn package`), and launch command (`java -jar ...`);
+1. the GitHub Releases portable downloads (Windows x64 and Linux x86_64), their
+   bundled runtime, and the source prerequisites (Java 21+), build command
+   (`mvn package`), and launch command (`java -jar ...`);
 2. the horizontal analysis tabs and vertical phases;
 3. entering/loading a grammar and the grammar quick-reference rules;
 4. Analyze, diagnostics, and what each result phase shows;
@@ -1131,16 +1135,19 @@ At implementation completion the repository MUST contain:
 - `docs/adr/` with the architecture decision records;
 - `docs/USER-GUIDE.md`;
 - `docs/TEST-REPORT.md`;
+- `docs/PORTABLE-BUILDS.md`, the portable-build scripts under `packaging/`, and
+  `.github/workflows/portable-builds.yml`;
 - `LICENSE` (MIT + NO CLAUDE, MITNC-1.0);
 - `docs/lalr-workflow.typ`, `docs/lalr-workflow.pdf`, `docs/lalr-workflow.md`,
   the preview, and the vendored Typst package tree under `docs/lalr-workflow-vendor/`;
-- the bundled font and icon assets and their license notices under
-  `src/main/resources/`; and
+- the bundled font, icon, and application-icon assets and their license notices
+  under `src/main/resources/`; and
 - `slides/` with the interactive deck and its local assets.
 
-`README.md` MUST contain a short quick start and links to the user guide,
-specification, workflow poster, and license. The implementation must keep these
-documents in sync with the final commands and UI labels.
+`README.md` MUST contain a portable-downloads/GitHub Releases section, a short
+source quick start, and links to the user guide, specification, workflow poster,
+portable-build notes, and license. The implementation must keep these documents in
+sync with the final commands and UI labels.
 
 ### 12.7 Workflow poster and license
 
@@ -1166,6 +1173,36 @@ single all-vector page intended for pan and zoom.
 
 The repository MUST also include `LICENSE` with the project's MIT + NO CLAUDE
 (MITNC-1.0) terms and the appropriate project copyright holder.
+
+### 12.8 Portable builds and GitHub Releases
+
+The project MUST publish self-contained Windows x64 and Linux x86_64 builds through
+GitHub Releases, driven by a tag-triggered continuous-integration workflow:
+
+- the Windows artifact MUST be a single self-contained `.exe` for x86_64 that
+  requires no installed Java and no installer;
+- the Linux artifact MUST be a single `.AppImage` for x86_64 that requires no
+  installed Java;
+- both artifacts MUST include the application JAR, a minimal Java 21 runtime, and
+  the project license and third-party notices;
+- the release tag MUST match the Maven project version, and both platform jobs MUST
+  run the automated test suite before the artifacts are published;
+- the release MUST attach `SHA256SUMS`, `LICENSE`, and `THIRD-PARTY-NOTICES.md`;
+  and
+- the README and user guide MUST provide a GitHub Releases/download section
+  describing the required runtime, the Windows first-run extraction behavior, the
+  AppImage FUSE fallback, and the unsigned status of the builds.
+
+The Windows single-file executable MAY use a self-extracting launcher. Its first-run
+extraction location MUST be documented and MUST NOT require an installer. The
+AppImage SHOULD use the standard type-2 runtime and MUST support the
+`APPIMAGE_EXTRACT_AND_RUN=1` fallback when FUSE is unavailable.
+
+Building locally MUST be possible with the documented scripts and JDK 21, without
+editing application source. The packaging tools MAY be downloaded by those scripts
+or CI, but their versions and digests MUST be pinned in the repository. The release
+workflow MUST be tag-triggered; manual dispatch MAY build artifacts without
+publishing.
 
 ## 13. Out of scope and limitations
 
@@ -1206,7 +1243,12 @@ The following are out of scope for the application and this specification:
   installed fonts do not determine their appearance.
 - The slide deck's interactive demos use precomputed example data, not a full
   JavaScript parser implementation.
-- The application's test environment is Linux with a JDK/Maven toolchain. Java/Swing portability is intended, but other operating systems and window managers are not explicitly tested.
+- Manual interactive GUI verification is performed on Linux with Xvfb. The Windows
+  x64 portable build is smoke-tested in CI, but full interactive Windows GUI testing
+  and other platforms or window managers are not automated.
+- The portable builds are unsigned. Windows SmartScreen and Linux desktop
+  integration can warn or require confirmation. Code signing and notarization are
+  outside this repository's credentials and release pipeline.
 - The assignment's "General Rules" grammar-format document was not available during specification. The format in §4 is the agreed fallback and applies unless the course supplies a different one.
 
 ## 14. Decisions, glossary, and references
@@ -1238,7 +1280,10 @@ The normative domain vocabulary is in [GLOSSARY.md](../GLOSSARY.md). It covers g
   License 1.1.
 - Typst and Fletcher (https://typst.app/universe/package/fletcher) for the workflow
   poster.
-- The project owner's GitHub issues #1–#7 in this repository.
+- Eclipse Temurin/OpenJDK 21, the AppImage type-2 runtime, and Warp for the portable
+  builds; their notices are reproduced or referenced in
+  `packaging/THIRD-PARTY-NOTICES.md`.
+- The project owner's GitHub issues #1–#9 in this repository.
 
 No design questions from the specification session remain open. Any future change to a decision in this document should be reflected in the relevant ADR and in the tests that depend on the reference data.
 

@@ -7,7 +7,24 @@ conflict reporting, stack-parser trace playback, and a parse-tree view.
 
 ![The Grammar phase after analyzing sample A](docs/screenshots/02-sample-a-grammar.png)
 
-## Quick start
+## Download portable builds (GitHub Releases)
+
+The [GitHub Releases page](https://github.com/termitepreston/lalr-parser/releases/latest)
+provides standalone builds with a bundled Java 21 runtime. No JDK, Maven, or
+installer is required:
+
+| Platform | Download | Launch |
+|---|---|---|
+| Windows 10/11 x64 | [LALR-Parser-1.0.0-windows-x64.exe](https://github.com/termitepreston/lalr-parser/releases/latest/download/LALR-Parser-1.0.0-windows-x64.exe) | Double-click. This is one self-extracting executable, not an installer. The first launch extracts the bundled app-image under `%LOCALAPPDATA%\warp\packages\LALR-Parser`; later launches reuse it. |
+| Linux x86_64 | [LALR-Parser-1.0.0-linux-x86_64.AppImage](https://github.com/termitepreston/lalr-parser/releases/latest/download/LALR-Parser-1.0.0-linux-x86_64.AppImage) | `chmod +x` the file and run it. If FUSE 2 is unavailable, run it with `APPIMAGE_EXTRACT_AND_RUN=1`. |
+
+Downloads include [SHA256SUMS](https://github.com/termitepreston/lalr-parser/releases/latest/download/SHA256SUMS),
+the project [LICENSE](LICENSE), and `THIRD-PARTY-NOTICES.md`. The packagers are
+unsigned, so Windows SmartScreen or Linux desktop integration may ask for
+confirmation. Build and release details are in
+[docs/PORTABLE-BUILDS.md](docs/PORTABLE-BUILDS.md).
+
+## Build and run from source
 
 Prerequisites: **JDK 21 or later** and **Maven 3.9 or later**.
 
@@ -76,6 +93,8 @@ GUI verification record.
 
 ```text
 pom.xml                      Maven build, pinned library versions
+.github/workflows/           Portable builds and GitHub release workflow
+packaging/                   jlink/jpackage/AppImage/Warp scripts and notices
 src/main/java/lalr/core/     Headless grammar, analysis, tables, parser, trace, tree
 src/main/java/lalr/ui/       Swing/FlatLaf workbench, LaTeX renderer, custom canvases
 src/main/resources/fonts/    Bundled Inter, Geist Mono, and STIX Two Math fonts + OFL notices
@@ -99,6 +118,9 @@ counts, plus 8 headless Swing tests that construct the workbench and exercise
 samples A–D, blocked modes, invalid grammars, invalid input, reserved-token handling,
 bundled fonts/icons, state-name notation, and math scaling.
 
+The tag-triggered portable-build workflow runs the suite on Linux and Windows, builds
+the standalone binaries, and smoke-tests both before publishing a release.
+
 ## Documentation
 
 - [Specification](docs/SPEC.md)
@@ -112,6 +134,8 @@ bundled fonts/icons, state-name notation, and math scaling.
   regeneration notes are under `docs/lalr-workflow*`).
 - [Interactive slide deck](slides/index.html) — open `slides/index.html` directly;
   it is static, local, and offline.
+- [Portable builds and releases](docs/PORTABLE-BUILDS.md) — build, packaging, release,
+  and runtime details.
 
 ## License
 

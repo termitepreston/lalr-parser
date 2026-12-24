@@ -35,6 +35,10 @@ final class MainFrame extends JFrame {
 
     MainFrame() {
         super("LALR(1) Parser — Group 9");
+        java.net.URL icon = MainFrame.class.getResource("/branding/lalr-parser-icon.png");
+        if (icon != null) {
+            setIconImage(new javax.swing.ImageIcon(icon).getImage());
+        }
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         setJMenuBar(buildMenuBar());
         setLayout(new BorderLayout());

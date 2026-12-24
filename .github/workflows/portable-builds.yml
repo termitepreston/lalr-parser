@@ -1,0 +1,191 @@
+name: Portable builds and release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Determine version and validate release tag
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' pom.xml | head -n 1)"
+          test -n "$VERSION"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" != *-* ]]; then
+            if [[ "v${VERSION}" != "${GITHUB_REF_NAME}" ]]; then
+              echo "::error::Release tag ${GITHUB_REF_NAME} does not match pom.xml version ${VERSION}"
+              exit 1
+            fi
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+  linux:
+    name: Linux x86_64 AppImage
+    needs: prepare
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          architecture: x64
+          cache: maven
+      - name: Build and test
+        run: mvn -B -ntp package
+      - name: Build AppImage
+        run: packaging/build-linux-appimage.sh "${{ needs.prepare.outputs.version }}"
+      - name: Install Xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb
+      - name: Smoke-test the AppImage
+        shell: bash
+        run: |
+          set -euo pipefail
+          APPIMAGE="dist/LALR-Parser-${{ needs.prepare.outputs.version }}-linux-x86_64.AppImage"
+          LOG="target/appimage-smoke.log"
+          set +e
+          timeout 20s xvfb-run -a env -u JAVA_HOME APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE" >"$LOG" 2>&1
+          status=$?
+          set -e
+          if grep -Eq 'Exception in thread|AWTError|NoClassDefFoundError|ClassNotFoundException' "$LOG"; then
+            cat "$LOG"
+            exit 1
+          fi
+          if [ "$status" -ne 124 ]; then
+            cat "$LOG"
+            echo "::error::AppImage exited before the 20-second timeout (status $status)"
+            exit 1
+          fi
+          echo "AppImage stayed alive for 20 seconds under Xvfb."
+      - name: Upload AppImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: dist/LALR-Parser-${{ needs.prepare.outputs.version }}-linux-x86_64.AppImage
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64 portable EXE
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          architecture: x64
+          cache: maven
+      - name: Build and test
+        shell: pwsh
+        run: mvn -B -ntp package
+      - name: Build portable EXE
+        shell: pwsh
+        run: ./packaging/build-windows-exe.ps1 "${{ needs.prepare.outputs.version }}"
+      - name: Smoke-test the portable EXE
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ needs.prepare.outputs.version }}'
+          $exe = (Resolve-Path "dist/LALR-Parser-$version-windows-x64.exe").Path
+          $proc = Start-Process -FilePath $exe -PassThru
+          try {
+            Start-Sleep -Seconds 15
+            if ($proc.HasExited) {
+              throw "Portable EXE exited before the smoke-test window (exit code $($proc.ExitCode))."
+            }
+            Write-Host "Portable EXE stayed alive for 15 seconds (PID $($proc.Id))."
+          } finally {
+            if (-not $proc.HasExited) {
+              Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            }
+            Get-Process -Name 'LALR-Parser' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          }
+      - name: Upload portable EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/LALR-Parser-${{ needs.prepare.outputs.version }}-windows-x64.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    needs: [prepare, linux, windows]
+    if: github.ref_type == 'tag' && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Collect notices
+        run: |
+          cp LICENSE dist/LICENSE
+          cp packaging/THIRD-PARTY-NOTICES.md dist/THIRD-PARTY-NOTICES.md
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum "LALR-Parser-${{ needs.prepare.outputs.version }}-windows-x64.exe" \
+            "LALR-Parser-${{ needs.prepare.outputs.version }}-linux-x86_64.AppImage" > SHA256SUMS
+          cat SHA256SUMS
+      - name: Write release notes
+        run: |
+          cat > release-notes.md <<'EOF'
+          Portable builds for **LALR(1) Parser __VERSION__**.
+
+          Both assets are single-file portable applications. They include a Java 21
+          runtime and do not require a JDK, Maven, or administrator privileges.
+
+          | Platform | Download |
+          |---|---|
+          | Windows 10/11 x64 | `LALR-Parser-__VERSION__-windows-x64.exe` |
+          | Linux x86_64 | `LALR-Parser-__VERSION__-linux-x86_64.AppImage` |
+
+          Windows: double-click the executable. The first launch extracts the bundled
+          app-image to `%LOCALAPPDATA%\warp\packages\LALR-Parser`; later launches reuse
+          it. It is not an installer.
+
+          Linux: `chmod +x LALR-Parser-__VERSION__-linux-x86_64.AppImage`
+          and run it. FUSE 2 is used for the normal AppImage mount; if FUSE is
+          unavailable, run the file with `APPIMAGE_EXTRACT_AND_RUN=1`.
+
+          The packagers are unsigned, so Windows SmartScreen or Linux desktop
+          integration may ask for confirmation. Verify the downloads with the attached
+          `SHA256SUMS`. See `THIRD-PARTY-NOTICES.md` for the bundled runtime and
+          launcher notices.
+          EOF
+          sed -i "s/__VERSION__/${{ needs.prepare.outputs.version }}/g" release-notes.md
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: LALR(1) Parser v${{ needs.prepare.outputs.version }}
+          body_path: release-notes.md
+          files: |
+            dist/LALR-Parser-${{ needs.prepare.outputs.version }}-windows-x64.exe
+            dist/LALR-Parser-${{ needs.prepare.outputs.version }}-linux-x86_64.AppImage
+            dist/SHA256SUMS
+            dist/LICENSE
+            dist/THIRD-PARTY-NOTICES.md
+          make_latest: true
+          token: ${{ secrets.GITHUB_TOKEN }}

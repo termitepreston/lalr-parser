@@ -10,7 +10,24 @@ Inter (interface), Geist Mono (editors), and STIX Two Math (formulas); the UI ic
 set is Lucide. A single-page workflow diagram is available as
 [lalr-workflow.pdf](lalr-workflow.pdf).
 
-## 1. Building and launching
+## 1. Downloading, building, and launching
+
+Prebuilt portable downloads are available on the
+[GitHub Releases page](https://github.com/termitepreston/lalr-parser/releases/latest):
+
+- **Windows 10/11 x64:** `LALR-Parser-1.0.0-windows-x64.exe`, one
+  self-extracting executable;
+- **Linux x86_64:** `LALR-Parser-1.0.0-linux-x86_64.AppImage`.
+
+Both include a Java 21 runtime and require no installed JDK, Maven, or installer.
+The Windows executable extracts its bundled app-image under
+`%LOCALAPPDATA%\warp\packages\LALR-Parser` on first launch. On Linux, make the
+AppImage executable and run it; if FUSE 2 is unavailable, set
+`APPIMAGE_EXTRACT_AND_RUN=1`. The builds are unsigned, and verification checksums and
+third-party notices are attached to each release. See
+[PORTABLE-BUILDS.md](PORTABLE-BUILDS.md) for packaging and release details.
+
+### Building from source
 
 Prerequisites:
 

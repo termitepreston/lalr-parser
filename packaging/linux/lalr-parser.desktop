@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=LALR(1) Parser
+Comment=LALR(1) grammar analysis and LR parser workbench
+Exec=AppRun
+Icon=lalr-parser
+Terminal=false
+Categories=Development;Education;
+StartupNotify=true
+StartupWMClass=lalr-ui-Main
