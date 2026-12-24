@@ -170,7 +170,8 @@ The portable-build pipeline was exercised on the pre-release tag
 [GitHub Actions run 51517044484](https://github.com/termitepreston/lalr-parser/actions/runs/51517044484).
 The release job was intentionally skipped for this tag; the two build jobs both
 ran the Maven suite, built the artifacts, and smoke-tested them. The final
-`v1.0.0` release is produced from the same pipeline on a final tag.
+[`v1.0.0` release workflow run 51517682708](https://github.com/termitepreston/lalr-parser/actions/runs/51517682708)
+completed successfully, including the `Publish GitHub release` job.
 
 | Job | Runner | Result | Verification |
 |---|---|---|---|
@@ -189,6 +190,23 @@ was recorded in the desktop entry. The application started under Xvfb with
 The image-generation outputs are not committed; the workflow publishes them as
 release assets. Checksums are generated in the release job and published as
 `SHA256SUMS`.
+
+### 6.1 Published release
+
+The [v1.0.0 release](https://github.com/termitepreston/lalr-parser/releases/tag/v1.0.0)
+is public and not marked as a draft or pre-release. The downloaded assets were
+verified with `sha256sum --check SHA256SUMS`:
+
+| Asset | Bytes | SHA-256 |
+|---|---:|---|
+| `LALR-Parser-1.0.0-windows-x64.exe` | 30,995,326 | `bb040f1762c3d9986dd8d2b58045bd4a4e898d29842ba95a41bf3b54684667d3` |
+| `LALR-Parser-1.0.0-linux-x86_64.AppImage` | 32,705,016 | `6a7016386b0f8aa9352530e27aa5a3141174da5f41f4e930c12272625119ebe3` |
+
+The Windows download is a PE32+ GUI executable for x86-64; the Windows job
+smoke-launched it for 15 seconds. The Linux download was made executable, started
+from the published asset under Xvfb with `APPIMAGE_EXTRACT_AND_RUN=1`, and displayed
+the main window with `WM_CLASS` `lalr-ui-Main`. The release also carries `LICENSE`,
+`THIRD-PARTY-NOTICES.md`, and `SHA256SUMS`.
 
 ## 7. Known limitations
 
